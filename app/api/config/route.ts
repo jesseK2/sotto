@@ -1,0 +1,10 @@
+import { NextResponse } from "next/server";
+import { answerProvider } from "@/lib/llm";
+
+export async function GET() {
+  return NextResponse.json({
+    asr: process.env.DEEPGRAM_API_KEY ? "deepgram" : "browser",
+    llm: answerProvider(),
+    billing: Boolean(process.env.STRIPE_SECRET_KEY),
+  });
+}
