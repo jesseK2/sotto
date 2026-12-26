@@ -27,8 +27,18 @@ export const PAID_SESSION_MINUTES = 40;
 /** Kept for the budget maths, which counts free usage in call-sized chunks. */
 export const FREE_CALLS = FREE_TRIALS;
 
-/** Prices are shown in Naira. Stripe charges the currency set on its price. */
+/** Prices are shown in Naira by default. */
 export const CURRENCY = "₦";
+
+/**
+ * Which money prices are shown in. Naira for Nigeria (Paystack), US dollars
+ * for the rest of the world (Stripe). The visitor's country picks one.
+ */
+export type Currency = "NGN" | "USD";
+
+export function isCurrency(value: unknown): value is Currency {
+  return value === "NGN" || value === "USD";
+}
 
 export type Plan = {
   id: PlanId;
@@ -36,6 +46,8 @@ export type Plan = {
   /** One short line that says who the plan is for. */
   tagline: string;
   priceNgn: number;
+  /** Price in US dollars for buyers outside Nigeria. */
+  priceUsd: number;
   /** Billing period the price above covers. */
   period: "trial" | "day" | "week" | "month";
   /** Length of one paid period, in days. Drives the usage reset. */
@@ -51,20 +63,24 @@ export type Plan = {
   /** Mock practice interviews. Enforced by POST /api/session. */
   mockInterviews: boolean;
   blurb: string;
+  /** Same line with dollar amounts, for buyers outside Nigeria. */
+  blurbUsd: string;
   features: string[];
   /** Env vars holding the Stripe price id, first one wins. */
   stripeEnv: string[];
+  /** Env vars holding a Stripe USD price id; optional, checkout can price inline. */
+  stripeUsdEnv: string[];
   /** Env vars holding the Paystack plan code, first one wins. */
   paystackEnv: string[];
 };
 
 /**
  * One product, three steps up. Every plan is bigger than the one below it:
- * Starter ₦2,500 a day (20-minute calls), Professional ₦7,000 a week
- * (30-minute calls and mock interviews), Premium ₦15,000 a month (40-minute
- * calls, mock interviews and priority support). The price per day also falls
- * as the period grows, so the month is both the biggest and the cheapest way
- * to buy a day of access.
+ * Starter ₦2,500 a day or $6 outside Nigeria (20-minute calls), Professional
+ * ₦7,000 a week or $14.50 (30-minute calls and mock interviews), Premium
+ * ₦15,000 a month or $30 (40-minute calls, mock interviews and priority
+ * support). The price per day also falls as the period grows, so the month is
+ * both the biggest and the cheapest way to buy a day of access.
  *
  * The app enforces the call limit (budgetFor in lib/db.ts) and the mock gate
  * (POST /api/session). Never add a line to a card unless the code allows that
@@ -90,6 +106,7 @@ export const PLANS: Record<PlanId, Plan> = {
     name: "Free",
     tagline: "Try it, no card",
     priceNgn: 0,
+    priceUsd: 0,
     period: "trial",
     periodDays: 0,
     priceNote: "",
@@ -98,6 +115,7 @@ export const PLANS: Record<PlanId, Plan> = {
     unlimitedMinutes: false,
     mockInterviews: false,
     blurb: `${FREE_TRIALS} calls of up to ${FREE_SESSION_MINUTES} minutes. No card.`,
+    blurbUsd: `${FREE_TRIALS} calls of up to ${FREE_SESSION_MINUTES} minutes. No card.`,
     features: [
       `${FREE_TRIALS} free calls, ${FREE_SESSION_MINUTES} minutes each`,
       `${FREE_TRIALS * FREE_SESSION_MINUTES} minutes in total`,
@@ -108,6 +126,7 @@ export const PLANS: Record<PlanId, Plan> = {
       "No mock interviews — those start on Professional",
     ],
     stripeEnv: [],
+    stripeUsdEnv: [],
     paystackEnv: [],
   },
   daily: {
@@ -115,6 +134,7 @@ export const PLANS: Record<PlanId, Plan> = {
     name: "Starter",
     tagline: "Daily plan",
     priceNgn: 2500,
+    priceUsd: 6,
     period: "day",
     periodDays: 1,
     priceNote: "/day",
@@ -123,6 +143,7 @@ export const PLANS: Record<PlanId, Plan> = {
     unlimitedMinutes: true,
     mockInterviews: false,
     blurb: "One day, calls up to 20 minutes. For a single interview tomorrow.",
+    blurbUsd: "One day, calls up to 20 minutes. For a single interview tomorrow.",
     features: [
       callsFeature(20),
       ...PROMPT_FEATURES,
@@ -130,6 +151,7 @@ export const PLANS: Record<PlanId, Plan> = {
       "No mock interviews — they start on Professional",
     ],
     stripeEnv: ["STRIPE_PRICE_DAILY"],
+    stripeUsdEnv: ["STRIPE_PRICE_DAILY_USD"],
     paystackEnv: ["PAYSTACK_PLAN_DAILY"],
   },
   weekly: {
@@ -137,6 +159,7 @@ export const PLANS: Record<PlanId, Plan> = {
     name: "Professional",
     tagline: "Weekly plan",
     priceNgn: 7000,
+    priceUsd: 14.5,
     period: "week",
     periodDays: 7,
     priceNote: "/week",
@@ -146,6 +169,8 @@ export const PLANS: Record<PlanId, Plan> = {
     mockInterviews: true,
     blurb:
       "A week, calls up to 30 minutes, plus mock interviews — ₦1,000 a day, less than half the day-pass price.",
+    blurbUsd:
+      "A week, calls up to 30 minutes, plus mock interviews — about $2 a day, less than a third of the day price.",
     features: [
       callsFeature(30),
       "10 minutes longer per call than Starter",
@@ -154,6 +179,7 @@ export const PLANS: Record<PlanId, Plan> = {
       NOTES_FEATURE,
     ],
     stripeEnv: ["STRIPE_PRICE_WEEKLY"],
+    stripeUsdEnv: ["STRIPE_PRICE_WEEKLY_USD"],
     paystackEnv: ["PAYSTACK_PLAN_WEEKLY"],
   },
   monthly: {
@@ -161,6 +187,7 @@ export const PLANS: Record<PlanId, Plan> = {
     name: "Premium",
     tagline: "Monthly plan",
     priceNgn: 15000,
+    priceUsd: 30,
     period: "month",
     periodDays: 30,
     priceNote: "/month",
@@ -170,6 +197,8 @@ export const PLANS: Record<PlanId, Plan> = {
     mockInterviews: true,
     blurb:
       "Everything, for 30 days: the longest calls, mock interviews and the lowest day rate — ₦500 a day.",
+    blurbUsd:
+      "Everything, for 30 days: the longest calls, mock interviews and the lowest day rate — $1 a day.",
     features: [
       callsFeature(PAID_SESSION_MINUTES),
       "The longest call of any plan — 10 minutes more than Professional",
@@ -179,6 +208,7 @@ export const PLANS: Record<PlanId, Plan> = {
       "Priority support — your messages answered first",
     ],
     stripeEnv: ["STRIPE_PRICE_MONTHLY", "STRIPE_PRICE_PRO"],
+    stripeUsdEnv: ["STRIPE_PRICE_MONTHLY_USD"],
     paystackEnv: ["PAYSTACK_PLAN_MONTHLY"],
   },
 };
@@ -193,14 +223,16 @@ export type CreditPack = {
   name: string;
   minutes: number;
   priceNgn: number;
+  /** Price in US dollars for buyers outside Nigeria. */
+  priceUsd: number;
   /** Env vars holding the Stripe price id, first one wins. */
   stripeEnv: string[];
 };
 
 export const CREDIT_PACKS: CreditPack[] = [
-  { id: "pack30", name: "30 minutes", minutes: 30, priceNgn: 800, stripeEnv: ["STRIPE_PRICE_PACK_30"] },
-  { id: "pack60", name: "60 minutes", minutes: 60, priceNgn: 1400, stripeEnv: ["STRIPE_PRICE_PACK_60"] },
-  { id: "pack120", name: "120 minutes", minutes: 120, priceNgn: 2500, stripeEnv: ["STRIPE_PRICE_PACK_120"] },
+  { id: "pack30", name: "30 minutes", minutes: 30, priceNgn: 800, priceUsd: 2, stripeEnv: ["STRIPE_PRICE_PACK_30"] },
+  { id: "pack60", name: "60 minutes", minutes: 60, priceNgn: 1400, priceUsd: 4, stripeEnv: ["STRIPE_PRICE_PACK_60"] },
+  { id: "pack120", name: "120 minutes", minutes: 120, priceNgn: 2500, priceUsd: 6, stripeEnv: ["STRIPE_PRICE_PACK_120"] },
 ];
 
 /** Length of one paid period in milliseconds, used to reset usage. */
@@ -244,9 +276,38 @@ export function priceLabel(amount: number): string {
   return `${CURRENCY}${grouped}${tail ? `.${tail}` : ""}`;
 }
 
+/** "$6" for whole dollars, "$14.50" when cents matter. */
+export function usdLabel(amount: number): string {
+  const whole = Number.isInteger(amount);
+  const [head, tail] = (whole ? String(amount) : amount.toFixed(2)).split(".");
+  const grouped = head.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `$${grouped}${tail ? `.${tail}` : ""}`;
+}
+
+/** Formats an amount in the chosen currency: ₦2,500 or $6. */
+export function formatPrice(amount: number, currency: Currency): string {
+  return currency === "USD" ? usdLabel(amount) : priceLabel(amount);
+}
+
+/** What one plan costs in the chosen currency. */
+export function planPrice(plan: Plan, currency: Currency): number {
+  return currency === "USD" ? plan.priceUsd : plan.priceNgn;
+}
+
+/** The plan blurb with amounts that match the chosen currency. */
+export function planBlurb(plan: Plan, currency: Currency): string {
+  return currency === "USD" ? plan.blurbUsd : plan.blurb;
+}
+
+/** What one minute pack costs in the chosen currency. */
+export function packPrice(pack: CreditPack, currency: Currency): number {
+  return currency === "USD" ? pack.priceUsd : pack.priceNgn;
+}
+
 /** What one plan costs per day of access, for the small print. */
-export function perDay(plan: Plan): number {
-  return plan.periodDays > 0 ? Math.round(plan.priceNgn / plan.periodDays) : 0;
+export function perDay(plan: Plan, currency: Currency = "NGN"): number {
+  const price = planPrice(plan, currency);
+  return plan.periodDays > 0 ? Math.round(price / plan.periodDays) : 0;
 }
 
 /** Cheapest advertised entry point, shown in the nav and hero. */

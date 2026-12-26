@@ -1,10 +1,15 @@
 /**
- * Creates the three NGN prices in Stripe and writes their ids into .env.
+ * Creates the three USD prices in Stripe and writes their ids into .env.
  * Run: node scripts/stripe-setup.mjs           (test mode key only)
  *      node scripts/stripe-setup.mjs --live    (live key)
  *
+ * These are the prices for buyers outside Nigeria: Starter $6/day,
+ * Professional $14.50/week, Premium $30/month. They are optional: when the
+ * env ids are empty, checkout writes the price on the session itself from
+ * lib/plans.ts. Naira prices go through Paystack (scripts/paystack-setup.mjs).
+ *
  * Each plan gets one product (reused if a product with the same
- * metadata.sottoPlan exists) and one recurring price in NGN.
+ * metadata.sottoPlan exists) and one recurring price in USD.
  * Prices are never edited: an existing price id with a different amount makes
  * the script stop, because Stripe prices are immutable. Make a new price
  * instead and put its id in .env.
@@ -12,9 +17,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 
 const PLANS = [
-  { id: "daily", name: "Sotto Starter", key: "STRIPE_PRICE_DAILY", amount: 2500, interval: "day", label: "₦2,500 per day" },
-  { id: "weekly", name: "Sotto Professional", key: "STRIPE_PRICE_WEEKLY", amount: 7000, interval: "week", label: "₦7,000 per week" },
-  { id: "monthly", name: "Sotto Premium", key: "STRIPE_PRICE_MONTHLY", amount: 15000, interval: "month", label: "₦15,000 per month" },
+  { id: "daily", name: "Sotto Starter", key: "STRIPE_PRICE_DAILY_USD", amount: 600, interval: "day", label: "$6 per day" },
+  { id: "weekly", name: "Sotto Professional", key: "STRIPE_PRICE_WEEKLY_USD", amount: 1450, interval: "week", label: "$14.50 per week" },
+  { id: "monthly", name: "Sotto Premium", key: "STRIPE_PRICE_MONTHLY_USD", amount: 3000, interval: "month", label: "$30 per month" },
 ];
 
 function readEnv() {
@@ -87,7 +92,7 @@ async function findProduct(planId) {
 async function findPrice(productId, amount, interval) {
   const list = await stripe(`prices?product=${productId}&active=true&limit=100`);
   return (list.data || []).find(
-    (p) => p.currency === "ngn" && p.unit_amount === amount && p.recurring?.interval === interval,
+    (p) => p.currency === "usd" && p.unit_amount === amount && p.recurring?.interval === interval,
   );
 }
 
@@ -110,16 +115,16 @@ for (const plan of PLANS) {
 
     let price = await findPrice(product.id, plan.amount, plan.interval);
     if (price) {
-      console.log(`${plan.id}: price ${price.id} already exists (${plan.label}, NGN)`);
+      console.log(`${plan.id}: price ${price.id} already exists (${plan.label}, USD)`);
     } else {
       price = await stripe("prices", {
         product: product.id,
-        currency: "ngn",
+        currency: "usd",
         unit_amount: String(plan.amount),
         "recurring[interval]": plan.interval,
         "metadata[sottoPlan]": plan.id,
       });
-      console.log(`${plan.id}: created price ${price.id} (${plan.label}, NGN)`);
+      console.log(`${plan.id}: created price ${price.id} (${plan.label}, USD)`);
     }
     results.push({ ...plan, priceId: price.id });
   } catch (err) {
@@ -142,4 +147,5 @@ if (problems.length) {
 }
 
 console.log("\nNext: add these names to Sites → Secrets for production and preview:");
-console.log("  STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_DAILY, STRIPE_PRICE_WEEKLY, STRIPE_PRICE_MONTHLY");
+console.log("  STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_DAILY_USD, STRIPE_PRICE_WEEKLY_USD, STRIPE_PRICE_MONTHLY_USD");
+console.log("Then set the Stripe webhook to https://sotto-ymtx2f.freebuff.site/api/billing/webhook");

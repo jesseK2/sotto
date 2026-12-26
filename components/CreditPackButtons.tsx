@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { CREDIT_PACKS, priceLabel } from "@/lib/plans";
+import { CREDIT_PACKS, formatPrice, packPrice } from "@/lib/plans";
+import { useCurrency } from "./CurrencyProvider";
 
 export default function CreditPackButtons() {
+  const currency = useCurrency();
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -36,7 +38,8 @@ export default function CreditPackButtons() {
           <div key={p.id} className="card" style={{ padding: 16 }}>
             <div style={{ fontWeight: 700, fontSize: 16 }}>{p.name}</div>
             <div className="small muted" style={{ margin: "4px 0 10px" }}>
-              {priceLabel(p.priceNgn)} one-off · adds {p.minutes} minutes to your free plan
+              {formatPrice(packPrice(p, currency), currency)} one-off · adds{" "}
+              {p.minutes} minutes to your free plan
             </div>
             <button
               className="btn btn-primary"

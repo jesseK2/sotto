@@ -58,7 +58,14 @@ Set per environment (Sites → Secrets, or `sites_set_secret`):
 | `GOOGLE_MODEL` | `gemini-3.5-flash-lite` (fastest that answers reliably) |
 | `DEEPGRAM_TOKEN_API_KEY` | Optional, Member-role key, see below |
 | `PAYSTACK_*` | Only if you take payments. `PAYSTACK_SECRET_KEY` plus the plan codes `PAYSTACK_PLAN_DAILY` (₦2,500/day), `PAYSTACK_PLAN_WEEKLY` (₦7,000/week), `PAYSTACK_PLAN_MONTHLY` (₦15,000/month). `node scripts/paystack-setup.mjs` creates the plans and writes the codes. Webhook: `https://sotto-ymtx2f.freebuff.site/api/billing/paystack`. |
-| `STRIPE_*` | Fallback only, for accounts outside Nigeria; used when `PAYSTACK_SECRET_KEY` is empty. `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and NGN price ids `STRIPE_PRICE_DAILY` / `STRIPE_PRICE_WEEKLY` / `STRIPE_PRICE_MONTHLY`. |
+| `STRIPE_*` | Dollar payments for buyers outside Nigeria: Starter $6/day, Professional $14.50/week, Premium $30/month. Needs `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`; prices are written on the checkout session from `lib/plans.ts`, so no Stripe price ids are needed. Webhook: `https://sotto-ymtx2f.freebuff.site/api/billing/webhook` with `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`. Optional: `STRIPE_PRICE_*_USD` from `node scripts/stripe-setup.mjs`. Naira still uses Stripe only when `PAYSTACK_SECRET_KEY` is empty (NGN price ids `STRIPE_PRICE_DAILY` / `STRIPE_PRICE_WEEKLY` / `STRIPE_PRICE_MONTHLY`). |
+
+## Money in two currencies
+
+- **Nigeria:** prices show in Naira (₦2,500 / ₦7,000 / ₦15,000) and go through Paystack.
+- **Everywhere else:** prices show in US dollars ($6 / $14.50 / $30) and go through Stripe Checkout by card.
+- The server picks the currency only from the visitor's country in the `cf-ipcountry` header (Cloudflare sets it: `NG` = Naira, anything else = dollars; no header = Naira). There is no switch: a visitor in Nigeria sees only Naira, and a visitor outside Nigeria sees only US dollars.
+- Card top-up packs: ₦800 / ₦1,400 / ₦2,500 or $2 / $4 / $6.
 
 `scripts/make-secrets.mjs KEY [KEY...]` copies named keys out of `.env` into
 `.secrets/` (gitignored) so `sites_set_secret` can upload them without the

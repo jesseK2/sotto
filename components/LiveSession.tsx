@@ -10,8 +10,10 @@ import {
   FREE_SESSION_MINUTES,
   PAID_SESSION_MINUTES,
   PLANS,
-  priceLabel,
+  formatPrice,
+  planPrice,
 } from "@/lib/plans";
+import { useCurrency } from "./CurrencyProvider";
 
 type Speaker = "you" | "them";
 type Line = { at: number; text: string; speaker?: Speaker };
@@ -105,6 +107,7 @@ function meterWidth(rms: number): number {
 }
 
 export default function LiveSession({ sessionId }: { sessionId: string }) {
+  const currency = useCurrency();
   const [title, setTitle] = useState("Call session");
   const [sessionContext, setSessionContext] = useState("");
   const [sessionInstructions, setSessionInstructions] = useState("");
@@ -1713,7 +1716,7 @@ export default function LiveSession({ sessionId }: { sessionId: string }) {
       ? {
           pill: "minutes used up",
           title: "That's the end of your minutes",
-          body: `You have used every minute on this plan. A plan from ${priceLabel(PLANS.daily.priceNgn)} a day gives you unlimited calls of up to ${PLANS.daily.sessionMinutes} minutes — your transcript is saved either way.`,
+          body: `You have used every minute on this plan. A plan from ${formatPrice(planPrice(PLANS.daily, currency), currency)} a day gives you unlimited calls of up to ${PLANS.daily.sessionMinutes} minutes — your transcript is saved either way.`,
         }
       : blocked === "interview"
         ? {

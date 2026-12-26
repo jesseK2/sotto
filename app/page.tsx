@@ -7,9 +7,11 @@ import {
   FREE_TRIALS,
   PAID_SESSION_MINUTES,
   PLANS,
+  formatPrice,
   perDay,
-  priceLabel,
+  planPrice,
 } from "@/lib/plans";
+import { getCurrency } from "@/lib/currency";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
 import PricingSection from "@/components/PricingSection";
@@ -21,7 +23,9 @@ import DemoTabs from "@/components/DemoTabs";
 export default async function Home() {
   const jar = await cookies();
   const user = await userForToken(jar.get(SESSION_COOKIE)?.value);
+  const currency = await getCurrency();
   const freeMinutes = FREE_TRIALS * FREE_SESSION_MINUTES;
+  const fromPrice = formatPrice(planPrice(PLANS.daily, currency), currency);
 
   return (
     <>
@@ -64,8 +68,7 @@ export default async function Home() {
           </div>
           <p className="small muted hero-fine">
             {freeMinutes} minutes free · calls up to{" "}
-            {PAID_SESSION_MINUTES} minutes on paid plans · from{" "}
-            {priceLabel(PLANS.daily.priceNgn)}/day
+            {PAID_SESSION_MINUTES} minutes on paid plans · from {fromPrice}/day
           </p>
         </section>
 
@@ -106,7 +109,7 @@ export default async function Home() {
           </div>
         </section>
 
-        <Marquee />
+        <Marquee currency={currency} />
 
         {/* --------------------------------------------------------- features */}
         <section className="section" id="features">
@@ -186,7 +189,9 @@ export default async function Home() {
               <span>tab, on a laptop or a phone</span>
             </div>
             <div className="stat" data-reveal="">
-              <strong>{priceLabel(perDay(PLANS.monthly))}</strong>
+              <strong>
+                {formatPrice(perDay(PLANS.monthly, currency), currency)}
+              </strong>
               <span>a day on Premium — the lowest day rate</span>
             </div>
           </div>
@@ -245,13 +250,13 @@ export default async function Home() {
           </div>
           <PricingSection loggedIn={!!user} compact />
           <p className="small muted" style={{ marginTop: 12 }}>
-            Starter is {priceLabel(PLANS.daily.priceNgn)} a day with{" "}
-            {PLANS.daily.sessionMinutes}-minute calls. Professional is{" "}
-            {priceLabel(PLANS.weekly.priceNgn)} a week with{" "}
+            Starter is {formatPrice(planPrice(PLANS.daily, currency), currency)} a
+            day with {PLANS.daily.sessionMinutes}-minute calls. Professional is{" "}
+            {formatPrice(planPrice(PLANS.weekly, currency), currency)} a week with{" "}
             {PLANS.weekly.sessionMinutes}-minute calls and mock interviews.
-            Premium is {priceLabel(PLANS.monthly.priceNgn)} a month with{" "}
-            {PLANS.monthly.sessionMinutes}-minute calls, mock interviews and
-            priority support.
+            Premium is {formatPrice(planPrice(PLANS.monthly, currency), currency)} a
+            month with {PLANS.monthly.sessionMinutes}-minute calls, mock
+            interviews and priority support.
           </p>
         </section>
 

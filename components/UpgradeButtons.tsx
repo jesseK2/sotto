@@ -1,15 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import type { PlanId } from "@/lib/plans";
+import {
+  PLANS,
+  formatPrice,
+  planPrice,
+  type Currency,
+  type PlanId,
+} from "@/lib/plans";
 
 export default function UpgradeButtons({
   plan,
-  price,
+  currency,
   label,
 }: {
   plan: Exclude<PlanId, "free">;
-  price: number;
+  currency: Currency;
   label?: string;
 }) {
   const [msg, setMsg] = useState("");
@@ -37,6 +43,11 @@ export default function UpgradeButtons({
     location.href = json.url;
   }
 
+  const fallback = `Subscribe — ${formatPrice(
+    planPrice(PLANS[plan], currency),
+    currency,
+  )}${PLANS[plan].priceNote}`;
+
   return (
     <div>
       <button
@@ -45,7 +56,7 @@ export default function UpgradeButtons({
         onClick={go}
         disabled={busy}
       >
-        {busy ? "Opening checkout…" : (label ?? `Subscribe — $${price}`)}
+        {busy ? "Opening checkout…" : (label ?? fallback)}
       </button>
       {msg ? (
         <p className="error" style={{ margin: "10px 0 0" }}>

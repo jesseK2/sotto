@@ -381,7 +381,7 @@ export type Budget = {
   cancelPending: boolean;
   /** Billing is handled online, so the dashboard can offer cancel. */
   canManageBilling: boolean;
-  /** Paystack has sent the subscription code and email token. */
+  /** The provider has sent what is needed to stop renewal (Stripe sub id, or Paystack code and email token). */
   cancelReady: boolean;
 };
 
@@ -430,7 +430,13 @@ export async function budgetFor(userId: string): Promise<Budget> {
     callsLimit: isFree ? FREE_CALLS : null,
     cancelPending: !!u.renewal_stopped,
     canManageBilling: !isFree && !u.unlimited,
-    cancelReady: !!u.stripe_subscription_id && !!u.billing_email_token,
+    // Paystack needs its subscription code and email token. Stripe only needs
+    // its subscription id (Paystack codes are SUB_…, Stripe ids are sub_…).
+    cancelReady:
+      (!!u.stripe_subscription_id && !!u.billing_email_token) ||
+      (!!u.stripe_subscription_id &&
+        /^sub_/.test(u.stripe_subscription_id) &&
+        !!process.env.STRIPE_SECRET_KEY),
   };
 }
 

@@ -4,6 +4,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import {
   rememberStripeEvent,
   setPlan,
+  stopRenewal,
   userByStripeCustomer,
   getUser,
   grantExtraSeconds,
@@ -104,6 +105,9 @@ export async function POST(req: NextRequest) {
             stripeCustomerId: obj.customer,
             stripeSubscriptionId: obj.id,
           });
+        } else if (obj.cancel_at_period_end === true) {
+          // The customer stopped renewal in Stripe: keep the paid period.
+          await stopRenewal(user.id);
         } else {
           const priceId = obj.items?.data?.[0]?.price?.id;
           const plan =

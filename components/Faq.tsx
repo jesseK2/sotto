@@ -1,7 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { FREE_SESSION_MINUTES, FREE_TRIALS } from "@/lib/plans";
+import {
+  FREE_SESSION_MINUTES,
+  FREE_TRIALS,
+  PLANS,
+  priceLabel,
+  usdLabel,
+} from "@/lib/plans";
+import { useCurrency } from "./CurrencyProvider";
 
 const GROUPS: { id: string; label: string; items: { q: string; a: string }[] }[] = [
   {
@@ -77,8 +84,20 @@ const GROUPS: { id: string; label: string; items: { q: string; a: string }[] }[]
 ];
 
 export default function Faq() {
+  const currency = useCurrency();
   const [active, setActive] = useState(GROUPS[0].id);
   const group = GROUPS.find((g) => g.id === active) ?? GROUPS[0];
+  const payItem =
+    currency === "USD"
+      ? {
+          q: "How do I pay?",
+          a: `Outside Nigeria prices are in US dollars: Starter ${usdLabel(PLANS.daily.priceUsd)} a day, Professional ${usdLabel(PLANS.weekly.priceUsd)} a week and Premium ${usdLabel(PLANS.monthly.priceUsd)} a month. Payment is by card through Stripe, and the plan renews until you stop it on the dashboard.`,
+        }
+      : {
+          q: "How do I pay?",
+          a: `In Nigeria prices are in naira: Starter ${priceLabel(PLANS.daily.priceNgn)} a day, Professional ${priceLabel(PLANS.weekly.priceNgn)} a week and Premium ${priceLabel(PLANS.monthly.priceNgn)} a month. Payment goes through Paystack, and the plan renews until you stop it on the dashboard.`,
+        };
+  const items = [...group.items, ...(group.id === "billing" ? [payItem] : [])];
 
   return (
     <div className="faq">
@@ -92,12 +111,15 @@ export default function Faq() {
             className={g.id === active ? "chip on" : "chip"}
             onClick={() => setActive(g.id)}
           >
-            {g.label} <span className="chip-count">{g.items.length}</span>
+            {g.label}{" "}
+            <span className="chip-count">
+              {g.items.length + (g.id === "billing" ? 1 : 0)}
+            </span>
           </button>
         ))}
       </div>
 
-      {group.items.map((item) => (
+      {items.map((item) => (
         <details className="faq-item" key={item.q}>
           <summary>{item.q}</summary>
           <p>{item.a}</p>

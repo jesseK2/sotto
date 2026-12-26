@@ -7,8 +7,11 @@ import {
   FREE_TRIALS,
   PAID_SESSION_MINUTES,
   PLANS,
+  formatPrice,
+  planPrice,
   priceLabel,
 } from "@/lib/plans";
+import { getCurrency } from "@/lib/currency";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
 import PricingSection from "@/components/PricingSection";
@@ -17,18 +20,22 @@ import Faq from "@/components/Faq";
 import ScrollFx from "@/components/ScrollFx";
 import Marquee from "@/components/Marquee";
 
-export const metadata = {
-  title: "Pricing — Sotto",
-  description: `Unlimited live interview answers from ${priceLabel(
-    PLANS.daily.priceNgn,
-  )} a day, ${priceLabel(PLANS.weekly.priceNgn)} a week or ${priceLabel(
-    PLANS.monthly.priceNgn,
-  )} a month. Start free with ${FREE_TRIALS} calls.`,
-};
+/** Only one currency is described, the one this visitor's country sees. */
+export async function generateMetadata() {
+  const currency = await getCurrency();
+  const day = formatPrice(planPrice(PLANS.daily, currency), currency);
+  const week = formatPrice(planPrice(PLANS.weekly, currency), currency);
+  const month = formatPrice(planPrice(PLANS.monthly, currency), currency);
+  return {
+    title: "Pricing — Sotto",
+    description: `Unlimited live interview answers from ${day} a day, ${week} a week or ${month} a month. Start free with ${FREE_TRIALS} calls.`,
+  };
+}
 
 export default async function PricingPage() {
   const jar = await cookies();
   const user = await userForToken(jar.get(SESSION_COOKIE)?.value);
+  const currency = await getCurrency();
   const free = PLANS.free;
 
   return (
@@ -57,16 +64,16 @@ export default async function PricingPage() {
           <PricingSection loggedIn={!!user} />
         </section>
 
-        <Marquee />
+        <Marquee currency={currency} />
 
         <section className="section">
           <div className="section-title" data-reveal="">
             <span className="eyebrow">Compare</span>
             <h2>What you get for the money</h2>
             <p>
-              Parakeet AI figures are the US prices their page and independent
-              reviews showed on 4 Dec 2026, in dollars. Sotto prices are in
-              naira.
+              {currency === "USD"
+                ? `Parakeet AI figures are the US prices their page and independent reviews showed on 4 Dec 2026, in dollars. Sotto prices are in US dollars: ${formatPrice(planPrice(PLANS.daily, currency), currency)} a day, ${formatPrice(planPrice(PLANS.weekly, currency), currency)} a week and ${formatPrice(planPrice(PLANS.monthly, currency), currency)} a month.`
+                : `Parakeet AI sells in US dollars and does not list naira prices; check their site for current prices. Sotto prices are in naira: ${priceLabel(PLANS.daily.priceNgn)} a day, ${priceLabel(PLANS.weekly.priceNgn)} a week and ${priceLabel(PLANS.monthly.priceNgn)} a month.`}
             </p>
           </div>
           <div className="compare">
@@ -82,16 +89,24 @@ export default async function PricingPage() {
             <div>10 sessions × 10 minutes</div>
 
             <div>Day pass</div>
-            <div className="ours">{priceLabel(PLANS.daily.priceNgn)}/day</div>
+            <div className="ours">
+              {formatPrice(planPrice(PLANS.daily, currency), currency)}/day
+            </div>
             <div>No day pass</div>
 
             <div>Weekly</div>
-            <div className="ours">{priceLabel(PLANS.weekly.priceNgn)}/week</div>
-            <div>$78/week</div>
+            <div className="ours">
+              {formatPrice(planPrice(PLANS.weekly, currency), currency)}/week
+            </div>
+            <div>{currency === "USD" ? "$78/week" : "Priced in US dollars"}</div>
 
             <div>Monthly</div>
-            <div className="ours">{priceLabel(PLANS.monthly.priceNgn)}/month</div>
-            <div>$149.90/month</div>
+            <div className="ours">
+              {formatPrice(planPrice(PLANS.monthly, currency), currency)}/month
+            </div>
+            <div>
+              {currency === "USD" ? "$149.90/month" : "Priced in US dollars"}
+            </div>
 
             <div>Longest single call</div>
             <div className="ours">
@@ -110,7 +125,11 @@ export default async function PricingPage() {
 
             <div>Credits to manage</div>
             <div className="ours">None — one price per period</div>
-            <div>From $38 per credit hour</div>
+            <div>
+              {currency === "USD"
+                ? "From $38 per credit hour"
+                : "Sold in credit hours"}
+            </div>
 
             <div>Where it runs</div>
             <div className="ours">Browser, phone, nothing to install</div>

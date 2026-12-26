@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { userFromRequest } from "@/lib/auth";
-import { PAID_PLANS, CREDIT_PACKS } from "@/lib/plans";
+import { CREDIT_PACKS, PAID_PLANS } from "@/lib/plans";
+import { getCurrency } from "@/lib/currency";
 
 /**
- * Payments go through Paystack when PAYSTACK_SECRET_KEY is set, because
- * Paystack takes Naira from a Nigerian business (Stripe does not open accounts
- * in Nigeria). Stripe stays as a fallback for accounts outside Nigeria.
+ * Naira payments go through Paystack from a Nigerian business (Stripe does not
+ * open accounts in Nigeria). Dollar payments for buyers outside Nigeria go
+ * through Stripe Checkout, with the price set here in code so only
+ * STRIPE_SECRET_KEY is needed. For Naira, Stripe stays as a fallback when
+ * PAYSTACK_SECRET_KEY is not set.
  */
 async function paystack(path: string, body: unknown) {
   const res = await fetch(`https://api.paystack.co${path}`, {
@@ -29,6 +32,46 @@ function envValue(names: string[]): string | undefined {
   return names.map((name) => process.env[name]).find((value) => !!value);
 }
 
+async function stripeCheckout(key: string, form: URLSearchParams) {
+  const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${key}`,
+      "content-type": "application/x-www-form-urlencoded",
+    },
+    body: form.toString(),
+  });
+  const json: any = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    console.error("[stripe]", json?.error?.message);
+    return { error: json?.error?.message || "Stripe rejected the request." };
+  }
+  return { url: json.url as string };
+}
+
+/** A price written on the checkout session itself, so no Stripe product is needed. */
+function inlinePrice(
+  form: URLSearchParams,
+  opts: {
+    currency: string;
+    /** Smallest unit: cents for USD. */
+    unitAmount: number;
+    name: string;
+    interval?: "day" | "week" | "month";
+  },
+) {
+  form.set("line_items[0][price_data][currency]", opts.currency);
+  form.set("line_items[0][price_data][unit_amount]", String(opts.unitAmount));
+  form.set("line_items[0][price_data][product_data][name]", opts.name);
+  if (opts.interval) {
+    form.set("line_items[0][price_data][recurring][interval]", opts.interval);
+  }
+  form.set("line_items[0][quantity]", "1");
+}
+
+const NO_STRIPE =
+  "Dollar payments need STRIPE_SECRET_KEY on the server. Add it in Sites → Secrets, then try again.";
+
 export async function POST(req: NextRequest) {
   const user = await userFromRequest(req);
   if (!user) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
@@ -39,7 +82,11 @@ export async function POST(req: NextRequest) {
   };
 
   const origin = req.nextUrl.origin;
+  // The currency follows the visitor's country (IP), the same as the prices
+  // on the page. The browser cannot pick the other one.
+  const currency = await getCurrency();
   const paystackKey = process.env.PAYSTACK_SECRET_KEY;
+  const stripeKey = process.env.STRIPE_SECRET_KEY;
 
   // Credit pack (one-off minutes top-up).
   const pack = body.pack
@@ -50,7 +97,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (pack) {
-    if (paystackKey) {
+    if (currency === "NGN" && paystackKey) {
       try {
         const data = await paystack("/transaction/initialize", {
           email: user.email,
@@ -68,24 +115,23 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const key = process.env.STRIPE_SECRET_KEY;
-    const priceId = envValue(pack.stripeEnv);
-    if (!key || !priceId) {
+    if (!stripeKey) {
       return NextResponse.json(
-        {
-          error: "billing-not-configured",
-          message:
-            "Add PAYSTACK_SECRET_KEY (Naira) or STRIPE_SECRET_KEY and " +
-            pack.stripeEnv.join(" (or ") +
-            " to .env to take payments.",
-        },
+        currency === "USD"
+          ? { error: "billing-not-configured", message: NO_STRIPE }
+          : {
+              error: "billing-not-configured",
+              message:
+                "Add PAYSTACK_SECRET_KEY (Naira) or STRIPE_SECRET_KEY and " +
+                pack.stripeEnv.join(" (or ") +
+                " to .env to take payments.",
+            },
         { status: 503 },
       );
     }
+
     const form = new URLSearchParams({
       mode: "payment",
-      "line_items[0][price]": priceId,
-      "line_items[0][quantity]": "1",
       success_url: `${origin}/dashboard?toppedup=1`,
       cancel_url: `${origin}/pricing?cancelled=1`,
       client_reference_id: user.id,
@@ -94,23 +140,34 @@ export async function POST(req: NextRequest) {
       "metadata[pack]": pack.id,
       "metadata[minutes]": String(pack.minutes),
     });
-    const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${key}`,
-        "content-type": "application/x-www-form-urlencoded",
-      },
-      body: form.toString(),
-    });
-    const json: any = await res.json();
-    if (!res.ok) {
-      console.error("[stripe]", json?.error?.message);
-      return NextResponse.json(
-        { error: json?.error?.message || "Stripe rejected the request." },
-        { status: 502 },
-      );
+
+    if (currency === "USD") {
+      inlinePrice(form, {
+        currency: "usd",
+        unitAmount: Math.round(pack.priceUsd * 100),
+        name: `Sotto ${pack.name} top-up`,
+      });
+    } else {
+      const priceId = envValue(pack.stripeEnv);
+      if (!priceId) {
+        return NextResponse.json(
+          {
+            error: "billing-not-configured",
+            message:
+              "Add PAYSTACK_SECRET_KEY (Naira) or STRIPE_SECRET_KEY and " +
+              pack.stripeEnv.join(" (or ") +
+              " to .env to take payments.",
+          },
+          { status: 503 },
+        );
+      }
+      form.set("line_items[0][price]", priceId);
+      form.set("line_items[0][quantity]", "1");
     }
-    return NextResponse.json({ url: json.url });
+
+    const out = await stripeCheckout(stripeKey, form);
+    if (out.error) return NextResponse.json({ error: out.error }, { status: 502 });
+    return NextResponse.json({ url: out.url });
   }
 
   const target = PAID_PLANS.find((p) => p.id === body.plan);
@@ -118,7 +175,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unknown plan." }, { status: 400 });
   }
 
-  if (paystackKey) {
+  if (currency === "NGN" && paystackKey) {
     const planCode = envValue(target.paystackEnv);
     if (!planCode) {
       return NextResponse.json(
@@ -146,26 +203,23 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const key = process.env.STRIPE_SECRET_KEY;
-  const priceId = envValue(target.stripeEnv);
-
-  if (!key || !priceId) {
+  if (!stripeKey) {
     return NextResponse.json(
-      {
-        error: "billing-not-configured",
-        message:
-          "Add PAYSTACK_SECRET_KEY (Naira) or STRIPE_SECRET_KEY and " +
-          target.stripeEnv.join(" (or ") +
-          " to .env to take payments.",
-      },
+      currency === "USD"
+        ? { error: "billing-not-configured", message: NO_STRIPE }
+        : {
+            error: "billing-not-configured",
+            message:
+              "Add PAYSTACK_SECRET_KEY (Naira) or STRIPE_SECRET_KEY and " +
+              target.stripeEnv.join(" (or ") +
+              " to .env to take payments.",
+          },
       { status: 503 },
     );
   }
 
   const form = new URLSearchParams({
     mode: "subscription",
-    "line_items[0][price]": priceId,
-    "line_items[0][quantity]": "1",
     success_url: `${origin}/dashboard?upgraded=1&plan=${target.id}`,
     cancel_url: `${origin}/pricing?cancelled=1`,
     client_reference_id: user.id,
@@ -177,23 +231,38 @@ export async function POST(req: NextRequest) {
     allow_promotion_codes: "true",
   });
 
-  const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${key}`,
-      "content-type": "application/x-www-form-urlencoded",
-    },
-    body: form.toString(),
-  });
-
-  const json: any = await res.json();
-  if (!res.ok) {
-    console.error("[stripe]", json?.error?.message);
-    return NextResponse.json(
-      { error: json?.error?.message || "Stripe rejected the request." },
-      { status: 502 },
-    );
+  if (currency === "USD") {
+    const priceId = envValue(target.stripeUsdEnv);
+    if (priceId) {
+      form.set("line_items[0][price]", priceId);
+      form.set("line_items[0][quantity]", "1");
+    } else {
+      inlinePrice(form, {
+        currency: "usd",
+        unitAmount: Math.round(target.priceUsd * 100),
+        name: `Sotto ${target.name}`,
+        interval: target.period as "day" | "week" | "month",
+      });
+    }
+  } else {
+    const priceId = envValue(target.stripeEnv);
+    if (!priceId) {
+      return NextResponse.json(
+        {
+          error: "billing-not-configured",
+          message:
+            "Add PAYSTACK_SECRET_KEY (Naira) or STRIPE_SECRET_KEY and " +
+            target.stripeEnv.join(" (or ") +
+            " to .env to take payments.",
+        },
+        { status: 503 },
+      );
+    }
+    form.set("line_items[0][price]", priceId);
+    form.set("line_items[0][quantity]", "1");
   }
 
-  return NextResponse.json({ url: json.url });
+  const out = await stripeCheckout(stripeKey, form);
+  if (out.error) return NextResponse.json({ error: out.error }, { status: 502 });
+  return NextResponse.json({ url: out.url });
 }

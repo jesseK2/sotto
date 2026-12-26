@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { PLANS, normalizePlan, priceLabel } from "@/lib/plans";
+import {
+  PLANS,
+  formatPrice,
+  normalizePlan,
+  planPrice,
+} from "@/lib/plans";
+import { useCurrency } from "./CurrencyProvider";
 import ThemeToggle from "./ThemeToggle";
 import NewSessionForm from "./NewSessionForm";
 import CancelRenewal from "./CancelRenewal";
@@ -37,6 +43,7 @@ export default function DashboardShell({
   budget: any;
   sessions: Session[];
 }) {
+  const currency = useCurrency();
   const [tab, setTab] = useState<Tab>("sessions");
   const [filter, setFilter] = useState<"all" | "interview" | "regular">("all");
   const [search, setSearch] = useState("");
@@ -186,7 +193,10 @@ export default function DashboardShell({
           </div>
           {normalizePlan(budget.plan) !== "free" ? (
             <div className="small muted" style={{ marginTop: 2 }}>
-              {priceLabel(PLANS[normalizePlan(budget.plan)].priceNgn)}
+              {formatPrice(
+                planPrice(PLANS[normalizePlan(budget.plan)], currency),
+                currency,
+              )}
               {PLANS[normalizePlan(budget.plan)].priceNote}
             </div>
           ) : null}
@@ -209,8 +219,8 @@ export default function DashboardShell({
               <CancelRenewal />
             ) : (
               <p className="small muted" style={{ margin: "8px 0 0" }}>
-                Paystack is still confirming this payment. Cancel renewal shows
-                here when it is done.
+                The payment is still confirming. Cancel renewal shows here when
+                it is done.
               </p>
             )
           ) : null}

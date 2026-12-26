@@ -3,18 +3,26 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { PLANS, normalizePlan, priceLabel, type PlanId } from "@/lib/plans";
+import {
+  PLANS,
+  formatPrice,
+  normalizePlan,
+  planPrice,
+  type PlanId,
+} from "@/lib/plans";
+import { useCurrency } from "./CurrencyProvider";
 
 /**
  * Shows the plan the account is on, with the price that was paid for it.
  *
- * Paystack answers the browser before its webhook reaches us, so for a few
+ * The payment provider answers the browser before its webhook reaches us, so for a few
  * seconds after checkout the account still looks free. This card says the
  * payment is being applied and checks again every few seconds until the plan
  * lands, then refreshes the page so the whole dashboard agrees.
  */
 export default function PlanStatus({ budget }: { budget: any }) {
   const router = useRouter();
+  const currency = useCurrency();
   const [live, setLive] = useState<any>(budget);
   const [upgraded, setUpgraded] = useState(false);
   const [requested, setRequested] = useState<PlanId | null>(null);
@@ -84,12 +92,12 @@ export default function PlanStatus({ budget }: { budget: any }) {
           <span className="pill pill-warn">Applying payment</span>
           <strong style={{ fontSize: 15 }}>
             {wanted
-              ? `You paid for ${wanted.name} — ${priceLabel(wanted.priceNgn)}${wanted.priceNote}`
+              ? `You paid for ${wanted.name} — ${formatPrice(planPrice(wanted, currency), currency)}${wanted.priceNote}`
               : "You paid"}
           </strong>
         </div>
         <p className="small muted" style={{ margin: "8px 0 0" }}>
-          Your plan switches on as soon as Paystack confirms the payment. This
+          Your plan switches on as soon as the payment is confirmed. This
           page checks again every few seconds; you can keep it open.
           {checks >= 40
             ? " It is taking longer than usual. Your payment is safe, and your plan will appear here. If it does not, contact support with your receipt."
@@ -110,7 +118,7 @@ export default function PlanStatus({ budget }: { budget: any }) {
         </span>
         <strong style={{ fontSize: 15 }}>
           {paid
-            ? `${plan.name} — ${priceLabel(plan.priceNgn)}${plan.priceNote}`
+            ? `${plan.name} — ${formatPrice(planPrice(plan, currency), currency)}${plan.priceNote}`
             : live.unlimited
               ? "Unlimited"
               : "Free"}
@@ -143,7 +151,7 @@ export default function PlanStatus({ budget }: { budget: any }) {
       </p>
       {toppedUp && live.extraSeconds === 0 ? (
         <p className="small muted" style={{ margin: "6px 0 0" }}>
-          Your top-up is being applied. It shows here when Paystack confirms it.
+          Your top-up is being applied. It shows here when the payment is confirmed.
         </p>
       ) : null}
     </div>
