@@ -1,73 +1,108 @@
-# Deploying Sotto (container host)
+# Deploying Sotto
 
-The app runs unchanged in a container: custom Node server, WebSocket audio
-proxy, SQLite on a mounted volume. No code changes needed beyond the
-Dockerfile in this repo.
+Sotto runs in two places from the same code:
 
-## 1. Push this repo to GitHub
-Create a new GitHub repo and push (the `.env` file is gitignored — good,
-secrets stay out).
-
-## 2. Create a project on a container host
-Pick one and connect the GitHub repo:
-
-- **Railway** (railway.app) — "New Project → Deploy from GitHub repo"
-- **Render** (render.com) — "New → Web Service → connect repo, Environment: Docker"
-- **Fly.io** (fly.io) — `fly launch` (needs flyctl installed locally)
-
-All three auto-detect the `Dockerfile`.
-
-## 3. Add a persistent volume (important)
-SQLite lives on disk. Mount a volume and point the DB at it:
-
-| Host | Volume mount | Env var to set |
+| Where | Database | Server |
 |---|---|---|
-| Railway | Add a Volume, mount path `/data` | `DATABASE_FILE=/data/app.db` |
-| Render | Add a Disk, mount path `/data` | `DATABASE_FILE=/data/app.db` |
-| Fly.io | `fly volumes create sotto_data --size 1` then mount at `/data` in fly.toml | `DATABASE_FILE=/data/app.db` |
+| **Freebuff Sites** (live) | Cloudflare D1 (`env.DB`) | Worker, Next 16.4 via OpenNext |
+| Local / container host | `node:sqlite` on disk | `node server.js` |
 
-Without a volume, your accounts/sessions reset on every redeploy.
+`lib/db.ts` picks the driver at runtime: if the Worker `DB` binding exists it
+uses D1, otherwise it opens `data/app.db` with `node:sqlite`. Every call in
+that module is `async` for that reason.
 
-## 4. Set environment variables in the host's dashboard
-```
-NODE_ENV=production
-HOST=0.0.0.0
-PORT=<host provides this automatically on most platforms>
-DATABASE_FILE=/data/app.db
+## Live site
 
-# Optional — leave blank for demo mode (browser speech + templated answers)
-DEEPGRAM_API_KEY=
-DEEPGRAM_MODEL=nova-2
-DEEPGRAM_LANGUAGE=en
-GOOGLE_API_KEY=
-GOOGLE_MODEL=gemini-3-flash-preview
-# OPENAI_API_KEY=
-# ANTHROPIC_API_KEY=
+- Production: https://sotto-ymtx2f.freebuff.site
+- Preview: https://sotto-ymtx2f-preview.freebuff.site
+- Site id: `7c1a3f52-8d94-4b6e-9f21-3a5c7e0d4b88`
 
-# Billing (only if you want Stripe)
-STRIPE_SECRET_KEY=
-STRIPE_WEBHOOK_SECRET=
-STRIPE_PRICE_PRO=
-STRIPE_PRICE_MAX=
+Both environments have their own D1 database and their own copy of each secret.
 
-# Unlimited accounts
-UNLIMITED_EMAILS=pozoude@gmail.com
+## Publishing a change
+
+```bash
+npx tsc --noEmit                 # types
+npx next build --webpack         # optional: a plain build check
+# then, through the Sites tools:
+#   sites_prepare_next  -> freebuff-sites-build/manifest.json
+#   sites_deploy        -> preview, verify, then production
+#   sites_set_published -> production, published=true
 ```
 
-Do NOT upload your local `.env`. Paste values into the host's env UI.
+Notes that cost time to rediscover:
 
-## 5. Deploy
-Trigger the deploy. First build takes ~2-3 minutes. The app is ready when
-the log prints `Sotto ready on http://0.0.0.0:<port>`.
+- **Build with webpack, not Turbopack.** `next build` defaults to Turbopack on
+  Next 16 and its output crashes the Worker at runtime
+  (`ReferenceError: e is not defined`). `package.json` therefore pins
+  `next build --webpack`.
+- **Next is pinned to 16.4.6.** 16.5.0 makes the OpenNext bundle call
+  `require(".next/server/functions-config-manifest.json")` at request time,
+  which throws on Workers. 16.4.6 is inside the adapter's supported range and
+  does not do this.
+- **Stop `wrangler dev` before rebuilding.** It keeps handles on
+  `.open-next/` and `freebuff-sites-build/assets`, so the next build fails with
+  `EPERM`/`EBUSY`. Kill the wrangler process tree, not just `workerd.exe`.
+- Run `next build` only when `node server.js` is stopped, and vice versa.
 
-## 6. Open on your phone
-Use the public URL the host gives you (e.g. `https://sotto-xxxx.up.railway.app`).
-Sign in with `pozoude@gmail.com` / the password you set.
+## Secrets
 
-## Notes
-- The WebSocket audio proxy uses the same origin, so it works behind the
-  host's HTTPS proxy without extra config.
-- Web Speech (browser fallback) only works in Chrome; for real streaming ASR
-  on a phone, set `DEEPGRAM_API_KEY` and use Chrome.
-- Stripe webhooks: point the webhook at `https://<your-url>/api/billing/webhook`
-  and set `STRIPE_WEBHOOK_SECRET`.
+Set per environment (Sites → Secrets, or `sites_set_secret`):
+
+| Name | Why |
+|---|---|
+| `DEEPGRAM_API_KEY` | Streaming/rolling transcription |
+| `DEEPGRAM_MODEL` | `nova-2` by default |
+| `DEEPGRAM_LANGUAGE` | `en` by default |
+| `GOOGLE_API_KEY` | Answer generation |
+| `GOOGLE_MODEL` | `gemini-3.5-flash-lite` (fastest that answers reliably) |
+| `DEEPGRAM_TOKEN_API_KEY` | Optional, Member-role key, see below |
+| `PAYSTACK_*` | Only if you take payments. `PAYSTACK_SECRET_KEY` plus the plan codes `PAYSTACK_PLAN_DAILY` (₦2,500/day), `PAYSTACK_PLAN_WEEKLY` (₦7,000/week), `PAYSTACK_PLAN_MONTHLY` (₦15,000/month). `node scripts/paystack-setup.mjs` creates the plans and writes the codes. Webhook: `https://sotto-ymtx2f.freebuff.site/api/billing/paystack`. |
+| `STRIPE_*` | Fallback only, for accounts outside Nigeria; used when `PAYSTACK_SECRET_KEY` is empty. `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and NGN price ids `STRIPE_PRICE_DAILY` / `STRIPE_PRICE_WEEKLY` / `STRIPE_PRICE_MONTHLY`. |
+
+`scripts/make-secrets.mjs KEY [KEY...]` copies named keys out of `.env` into
+`.secrets/` (gitignored) so `sites_set_secret` can upload them without the
+value ever being printed or pasted.
+
+### Fast streaming key (DEEPGRAM_TOKEN_API_KEY)
+
+1. Local: paste the Member-role key after `DEEPGRAM_TOKEN_API_KEY=` in `.env`
+   (project root), then restart `npm run dev`.
+2. Production and preview: Sites panel for this site -> Secrets -> add
+   `DEEPGRAM_TOKEN_API_KEY` to each environment, then deploy again.
+3. Check locally: `node scripts/check-deepgram-token.mjs` must print
+   `OK: token granted`.
+4. In the call header, the badge must read `Deepgram stream`, not
+   `Deepgram rolling`.
+
+## How transcription works
+
+1. **Deepgram stream (best).** `/api/asr/token` mints a 60-second token and the
+   browser opens `wss://api.deepgram.com` itself, so no audio proxy exists in
+   the app. Minting tokens requires a **Member-or-higher** Deepgram key; set it
+   as `DEEPGRAM_TOKEN_API_KEY` if `DEEPGRAM_API_KEY` is a restricted one.
+2. **Deepgram rolling (default here).** With only an ordinary transcription
+   key, the browser cuts speech at pauses and posts each phrase to
+   `/api/asr/chunk`, which asks Deepgram to transcribe it. This works in every
+   browser, including iOS Safari, which has no Web Speech engine. Text lands a
+   second or two behind the speaker instead of word-by-word.
+3. **Browser speech (last resort).** Web Speech API when neither of the above
+   can run. Chrome/Android only, microphone only.
+
+The live header says which path is active (`Deepgram stream`, `Deepgram
+rolling`, `Browser speech`).
+
+## Phone notes
+
+- Microphone permission is requested when you press **Start listening**; there
+  is no way to transcribe without it.
+- `100dvh` layout, safe-area padding and 44 px touch targets are already in
+  place; the answer panel is capped at 46vh with the ask bar pinned above the
+  home indicator.
+- Audio is 16-bit PCM mono at 16 kHz, resampled in the browser.
+
+## Container host (alternative)
+
+The `Dockerfile` and `server.js` still work — mount a volume at `/data` and set
+`DATABASE_FILE=/data/app.db`. Everything else is the same; there is no
+WebSocket proxy to keep open.

@@ -21,10 +21,18 @@ async function extractText(file: File): Promise<string> {
   }
 
   if (ext === "pdf" || mime === "application/pdf") {
-    const { PDFParse } = await import("pdf-parse");
-    const parser = new (PDFParse as any)({ data: new Uint8Array(buf) });
-    const result = await parser.getText();
-    return (result?.text ?? "").trim();
+    // unpdf ships a PDF.js build that runs without canvas or DOMMatrix, which
+    // the deployed Workers runtime does not have (pdf-parse needs both).
+    const { extractText, getDocumentProxy } = await import("unpdf");
+    const pdf = await getDocumentProxy(new Uint8Array(buf));
+    if (pdf.numPages > 200) {
+      throw new Error("That PDF has too many pages (max 200).");
+    }
+    const result = await extractText(pdf, { mergePages: true });
+    const text = Array.isArray(result.text)
+      ? result.text.join("\n\n")
+      : (result.text ?? "");
+    return text.trim();
   }
 
   if (
@@ -51,7 +59,7 @@ async function extractText(file: File): Promise<string> {
 }
 
 export async function POST(req: NextRequest) {
-  const user = userFromRequest(req);
+  const user = await userFromRequest(req);
   if (!user) {
     return NextResponse.json({ error: "Not signed in." }, { status: 401 });
   }

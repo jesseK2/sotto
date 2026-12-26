@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import ThemeToggle from "./ThemeToggle";
+import { FREE_SESSION_MINUTES, FREE_TRIALS } from "@/lib/plans";
 
 export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
@@ -36,7 +37,8 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
     <main className="wrap" style={{ maxWidth: 460, paddingTop: 60 }}>
       <div className="row" style={{ marginBottom: 28 }}>
         <Link href="/" className="brand">
-          <span className="dot" /> Sotto
+          <img className="brand-mark" src="/sotto-mark.png" alt="" width={20} height={20} />
+          Sotto
         </Link>
         <div className="spacer" />
         <ThemeToggle />
@@ -45,7 +47,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
         <h2>{mode === "signup" ? "Create your account" : "Welcome back"}</h2>
         <p className="small">
           {mode === "signup"
-            ? "20 free minutes of live assistance, no card needed."
+            ? `${FREE_TRIALS} free calls, ${FREE_SESSION_MINUTES} minutes each — no card needed.`
             : "Sign in to start a call session."}
         </p>
         <form onSubmit={submit} style={{ marginTop: 16 }}>

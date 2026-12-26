@@ -6,11 +6,11 @@ import DashboardShell from "@/components/DashboardShell";
 
 export default async function Dashboard() {
   const jar = await cookies();
-  const user = userForToken(jar.get(SESSION_COOKIE)?.value);
+  const user = await userForToken(jar.get(SESSION_COOKIE)?.value);
   if (!user) redirect("/login");
 
-  const budget = budgetFor(user.id);
-  const sessions = listCallSessions(user.id, 50).map((s) => ({
+  const budget = await budgetFor(user.id);
+  const sessions = (await listCallSessions(user.id, 50)).map((s) => ({
     id: s.id,
     title: s.title,
     status: s.status,

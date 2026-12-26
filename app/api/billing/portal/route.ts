@@ -8,10 +8,20 @@ import { userFromRequest } from "@/lib/auth";
  * portal URL each time.
  */
 export async function POST(req: NextRequest) {
-  const user = userFromRequest(req);
+  const user = await userFromRequest(req);
   if (!user) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
 
   const key = process.env.STRIPE_SECRET_KEY;
+  if (process.env.PAYSTACK_SECRET_KEY && !key) {
+    return NextResponse.json(
+      {
+        error: "no-billing-portal",
+        message:
+          "Paystack has no billing portal. Use Cancel renewal on the dashboard to stop the next charge; your plan ends on its renewal date.",
+      },
+      { status: 400 },
+    );
+  }
   if (!key) {
     return NextResponse.json(
       {

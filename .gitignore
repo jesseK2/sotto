@@ -7,3 +7,13 @@ data
 next-env.d.ts
 dev.pid
 dev.log
+/freebuff-sites-build/
+/.open-next/
+/.wrangler/
+
+.secrets
+wrangler*.log
+
+# desktop panel
+desktop/dist/
+desktop/install.log

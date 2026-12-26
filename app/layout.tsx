@@ -1,10 +1,15 @@
 import "./globals.css";
 import type { Metadata } from "next";
+import { FREE_SESSION_MINUTES, FREE_TRIALS } from "@/lib/plans";
 
 export const metadata: Metadata = {
   title: "Sotto — live answers on any call",
-  description:
-    "A live call assistant: transcribes the conversation and drafts your next answer. 20 free minutes, then subscribe.",
+  description: `A live call assistant: transcribes the conversation and drafts your next answer. ${FREE_TRIALS} free calls of ${FREE_SESSION_MINUTES} minutes, then subscribe.`,
+  openGraph: {
+    title: "Sotto — live answers on any call",
+    description: `Live answers on any call. ${FREE_TRIALS} free calls of ${FREE_SESSION_MINUTES} minutes.`,
+    images: [{ url: "/sotto-logo.png", width: 1024, height: 1024, alt: "Sotto" }],
+  },
 };
 
 export default function RootLayout({

@@ -2,6 +2,10 @@
 
 import { useEffect, useState } from "react";
 
+/**
+ * One button, two themes. The label says what you get, not what you have, so
+ * "Light" on a dark page means "switch me to the white background".
+ */
 export default function ThemeToggle() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
 
@@ -22,15 +26,20 @@ export default function ThemeToggle() {
     }
   }
 
+  const next = theme === "dark" ? "Light" : "Dark";
   return (
     <button
       type="button"
       className="btn theme-toggle"
       onClick={toggle}
-      aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-      title={theme === "dark" ? "Light" : "Dark"}
+      aria-label={`Switch to the ${next.toLowerCase()} background`}
+      title={`${next} background`}
+      aria-pressed={theme === "light"}
     >
-      {theme === "dark" ? "☀" : "☾"}
+      <span className="theme-toggle-icon" aria-hidden="true">
+        {theme === "dark" ? "☀" : "☾"}
+      </span>
+      <span className="theme-toggle-label">{next}</span>
     </button>
   );
 }

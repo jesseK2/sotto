@@ -11,12 +11,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Email and password required." }, { status: 400 });
   }
 
-  const user = getUserByEmail(email);
-  if (!user || !verifyPassword(password, user.password_hash)) {
+  const user = await getUserByEmail(email);
+  if (!user || !(await verifyPassword(password, user.password_hash))) {
     return NextResponse.json({ error: "Wrong email or password." }, { status: 401 });
   }
 
-  const token = createAuthSession(user.id);
+  const token = await createAuthSession(user.id);
   const res = NextResponse.json({ ok: true });
   res.cookies.set(SESSION_COOKIE, token, cookieOptions());
   return res;

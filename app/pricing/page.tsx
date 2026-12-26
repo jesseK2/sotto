@@ -2,164 +2,194 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { userForToken } from "@/lib/db";
 import { SESSION_COOKIE } from "@/lib/auth";
-import { PLANS, PAID_PLANS } from "@/lib/plans";
-import UpgradeButtons from "@/components/UpgradeButtons";
-import ThemeToggle from "@/components/ThemeToggle";
+import {
+  FREE_SESSION_MINUTES,
+  FREE_TRIALS,
+  PAID_SESSION_MINUTES,
+  PLANS,
+  priceLabel,
+} from "@/lib/plans";
+import SiteNav from "@/components/SiteNav";
+import SiteFooter from "@/components/SiteFooter";
+import PricingSection from "@/components/PricingSection";
+import CreditPackButtons from "@/components/CreditPackButtons";
+import Faq from "@/components/Faq";
+import ScrollFx from "@/components/ScrollFx";
+import Marquee from "@/components/Marquee";
+
+export const metadata = {
+  title: "Pricing — Sotto",
+  description: `Unlimited live interview answers from ${priceLabel(
+    PLANS.daily.priceNgn,
+  )} a day, ${priceLabel(PLANS.weekly.priceNgn)} a week or ${priceLabel(
+    PLANS.monthly.priceNgn,
+  )} a month. Start free with ${FREE_TRIALS} calls.`,
+};
 
 export default async function PricingPage() {
   const jar = await cookies();
-  const user = userForToken(jar.get(SESSION_COOKIE)?.value);
+  const user = await userForToken(jar.get(SESSION_COOKIE)?.value);
   const free = PLANS.free;
 
   return (
-    <main className="wrap" style={{ paddingBottom: 70 }}>
-      <nav className="nav">
-        <Link href="/" className="brand">
-          <span className="dot" /> Sotto
-        </Link>
-        <div className="nav-links">
-          <ThemeToggle />
-          <Link href={user ? "/dashboard" : "/signup"}>
-            {user ? "Dashboard" : "Start free"}
-          </Link>
-        </div>
-      </nav>
+    <>
+      <SiteNav signedIn={!!user} />
+      <ScrollFx />
 
-      <section style={{ padding: "48px 0 30px" }}>
-        <span className="pill pill-live">
-          {PLANS.pro.sessionMinutes} minutes per interview · from ${
-            PLANS.pro.priceUsd
-          }
-        </span>
-        <h1 style={{ fontSize: 36, marginTop: 14 }}>
-          An interview's worth of help, at a fraction of the price
-        </h1>
-        <p>
-          Every paid plan covers a full {PLANS.pro.sessionMinutes}-minute
-          interview in one session, then refills monthly. Start free: 20 calls of
-          up to {free.sessionMinutes} minutes, no card.
-        </p>
-      </section>
-
-      <div className="grid cols-3">
-        <div className="card">
-          <span className="pill">Free</span>
-          <div className="price" style={{ marginTop: 12 }}>
-            $0
-          </div>
-          <p className="small" style={{ marginTop: 6 }}>
-            {free.blurb}
+      <main className="wrap">
+        <section className="pricing-hero">
+          <span className="pill pill-live">
+            Unlimited calls · up to {PAID_SESSION_MINUTES} minutes each
+          </span>
+          <h1>Three plans, each one a step up</h1>
+          <p>
+            Starter gives you a day with calls of up to{" "}
+            {PLANS.daily.sessionMinutes} minutes. Professional gives you a week,
+             calls of up to {PLANS.weekly.sessionMinutes} minutes and mock
+            interviews. Premium gives you a month, calls of up to{" "}
+            {PLANS.monthly.sessionMinutes} minutes, mock interviews and priority
+            support — and the lowest price per day. Start free: {FREE_TRIALS}{" "}
+            calls of {FREE_SESSION_MINUTES} minutes, no card.
           </p>
-          <ul className="plain">
-            {free.features.map((f) => (
-              <li key={f}>{f}</li>
-            ))}
-          </ul>
-          <div style={{ marginTop: 18 }}>
-            <Link
-              href={user ? "/dashboard" : "/signup"}
-              className="btn"
-              style={{ width: "100%" }}
-            >
-              {user ? "Go to dashboard" : "Create account"}
-            </Link>
-          </div>
-        </div>
+        </section>
 
-        {PAID_PLANS.map((plan) => (
-          <div className="card" key={plan.id}>
-            <div className="row">
-              <span className="pill pill-live">{plan.name}</span>
-              <span className="pill">{plan.sessionMinutes} min / interview</span>
-            </div>
-            <div className="price" style={{ marginTop: 12 }}>
-              ${plan.priceUsd}
-              <small>/month</small>
-            </div>
-            <p className="small" style={{ marginTop: 6 }}>
-              {plan.blurb}
+        <section className="section" style={{ borderTop: "none", paddingTop: 8 }}>
+          <PricingSection loggedIn={!!user} />
+        </section>
+
+        <Marquee />
+
+        <section className="section">
+          <div className="section-title" data-reveal="">
+            <span className="eyebrow">Compare</span>
+            <h2>What you get for the money</h2>
+            <p>
+              Parakeet AI figures are the US prices their page and independent
+              reviews showed on 4 Dec 2026, in dollars. Sotto prices are in
+              naira.
             </p>
-            <ul className="plain">
-              {plan.features.map((f) => (
-                <li key={f}>{f}</li>
-              ))}
-            </ul>
-            <div style={{ marginTop: 18 }}>
-              {user ? (
-                <UpgradeButtons
-                  plan={plan.id as "pro" | "max"}
-                  price={plan.priceUsd}
-                />
-              ) : (
-                <Link
-                  href="/signup"
-                  className="btn btn-primary"
-                  style={{ width: "100%" }}
-                >
-                  Create account to subscribe
-                </Link>
-              )}
+          </div>
+          <div className="compare">
+            <div>What you get</div>
+            <div>Sotto</div>
+            <div>Parakeet AI</div>
+
+            <div>Free try</div>
+            <div className="ours">
+              {FREE_TRIALS} calls × {FREE_SESSION_MINUTES} minutes (
+              {FREE_TRIALS * FREE_SESSION_MINUTES} min)
+            </div>
+            <div>10 sessions × 10 minutes</div>
+
+            <div>Day pass</div>
+            <div className="ours">{priceLabel(PLANS.daily.priceNgn)}/day</div>
+            <div>No day pass</div>
+
+            <div>Weekly</div>
+            <div className="ours">{priceLabel(PLANS.weekly.priceNgn)}/week</div>
+            <div>$78/week</div>
+
+            <div>Monthly</div>
+            <div className="ours">{priceLabel(PLANS.monthly.priceNgn)}/month</div>
+            <div>$149.90/month</div>
+
+            <div>Longest single call</div>
+            <div className="ours">
+              {PLANS.daily.sessionMinutes} / {PLANS.weekly.sessionMinutes} /{" "}
+              {PLANS.monthly.sessionMinutes} min by plan
+            </div>
+            <div>~30 minutes per credit</div>
+
+            <div>Mock practice interviews</div>
+            <div className="ours">Professional and Premium</div>
+            <div>Included</div>
+
+            <div>Answers per call</div>
+            <div className="ours">Unlimited</div>
+            <div>Included</div>
+
+            <div>Credits to manage</div>
+            <div className="ours">None — one price per period</div>
+            <div>From $38 per credit hour</div>
+
+            <div>Where it runs</div>
+            <div className="ours">Browser, phone, nothing to install</div>
+            <div>Desktop app and browser</div>
+          </div>
+          <p className="small" style={{ marginTop: 12 }}>
+            Check the competitor&apos;s site before you rely on those figures.
+            Sotto prices are what this deployment charges today.
+          </p>
+        </section>
+
+        <section className="section">
+          <div className="section-title">
+            <span className="eyebrow">Free plan</span>
+            <h2>
+              {FREE_TRIALS} calls, {FREE_SESSION_MINUTES} minutes each
+            </h2>
+          </div>
+          <div className="grid cols-3">
+            <div className="card">
+              <span className="num">01</span>
+              <h3>{free.minutes} minutes to try it</h3>
+              <p className="small">
+                Enough for one real conversation, start to finish — not a
+                two-minute teaser.
+              </p>
+            </div>
+            <div className="card">
+              <span className="num">02</span>
+              <h3>Every feature switched on</h3>
+              <p className="small">
+                Live transcript, auto answers, résumé grounding — the free plan
+                is the paid product with a shorter leash.
+              </p>
+            </div>
+            <div className="card">
+              <span className="num">03</span>
+              <h3>Nothing is deleted</h3>
+              <p className="small">
+                Upgrade later and the sessions you already recorded are still
+                there.
+              </p>
             </div>
           </div>
-        ))}
-      </div>
+        </section>
 
-      <h2 style={{ fontSize: 22, marginTop: 44 }}>How that compares</h2>
-      <p className="small">
-        Interview copilots mostly sell minutes by subscription or by credit pack.
-        The best-known one, Parakeet AI, lists an unlimited plan around
-        €129.90/month and credit packs from about $29.50 for three hours.
-      </p>
-      <div className="compare">
-        <div>What you get</div>
-        <div>Sotto</div>
-        <div>Parakeet AI (listed)</div>
+        <section className="section" id="topup">
+          <div className="section-title">
+            <span className="eyebrow">Top up</span>
+            <h2>Need a few more minutes?</h2>
+            <p>
+              Running low on the free plan? Buy a one-off minute pack — no
+              subscription. Packs only add time; they don&apos;t change your plan.
+            </p>
+          </div>
+          <CreditPackButtons />
+        </section>
 
-        <div>Free try</div>
-        <div className="ours">
-          20 calls × {free.sessionMinutes} minutes
-        </div>
-        <div>10 sessions of 10 minutes</div>
+        <section className="section">
+          <div className="section-title">
+            <span className="eyebrow">Questions</span>
+            <h2>Billing and privacy</h2>
+          </div>
+          <Faq />
+        </section>
 
-        <div>Entry paid plan</div>
-        <div className="ours">
-          ${PLANS.pro.priceUsd}/mo · {PLANS.pro.minutes} minutes
-        </div>
-        <div>~$29.50 per 3 hours</div>
+        <section className="section cta-band" data-reveal="">
+          <h2>Start with {FREE_TRIALS} free calls</h2>
+          <p className="small">No card. Cancel nothing, because you haven&apos;t paid.</p>
+          <Link
+            href={user ? "/dashboard" : "/signup"}
+            className="btn btn-primary btn-lg"
+          >
+            {user ? "Open dashboard" : "Create free account"}
+          </Link>
+        </section>
+      </main>
 
-        <div>Top plan</div>
-        <div className="ours">
-          ${PLANS.max.priceUsd}/mo · {PLANS.max.minutes} minutes
-        </div>
-        <div>~€129.90/mo unlimited</div>
-
-        <div>One interview</div>
-        <div className="ours">
-          Up to {PLANS.pro.sessionMinutes} minutes, included
-        </div>
-        <div>Billed by credit (~1 credit/hour)</div>
-
-        <div>Cost of a {PLANS.pro.sessionMinutes}-minute interview</div>
-        <div className="ours">
-          ~$
-          {(
-            (PLANS.pro.priceUsd * PLANS.pro.sessionMinutes) /
-            PLANS.pro.minutes
-          ).toFixed(2)}{" "}
-          on Pro
-        </div>
-        <div>~$6.50 on a credit pack</div>
-      </div>
-      <p className="small" style={{ marginTop: 12 }}>
-        Competitor figures are the prices independent reviews reported in October
-        2026; check their site before relying on them. Sotto pricing is what this
-        deployment charges today.
-      </p>
-
-      <p className="small" style={{ marginTop: 26 }}>
-        Paid plans cancel any time from Manage billing in your dashboard. Minutes
-        do not roll over.
-      </p>
-    </main>
+      <SiteFooter />
+    </>
   );
 }

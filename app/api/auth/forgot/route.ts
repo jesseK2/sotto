@@ -8,7 +8,7 @@ export async function POST(req: Request) {
     password?: string;
   };
 
-  if (!email || !/.+@.+\\..+/.test(email)) {
+  if (!email || !/.+@.+\..+/.test(email)) {
     return NextResponse.json({ error: "Enter a valid email." }, { status: 400 });
   }
   if (!password || password.length < 8) {
@@ -18,9 +18,9 @@ export async function POST(req: Request) {
     );
   }
 
-  const user = getUserByEmail(email);
+  const user = await getUserByEmail(email);
   if (user) {
-    setUserPassword(user.id, hashPassword(password));
+    await setUserPassword(user.id, await hashPassword(password));
   }
 
   // Don't reveal whether the email exists.

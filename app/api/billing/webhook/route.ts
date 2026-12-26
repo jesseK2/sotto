@@ -6,8 +6,9 @@ import {
   setPlan,
   userByStripeCustomer,
   getUser,
+  grantExtraSeconds,
 } from "@/lib/db";
-import { PLANS, type PlanId } from "@/lib/plans";
+import { PAID_PLANS, type PlanId } from "@/lib/plans";
 
 function verify(payload: string, header: string, secret: string): boolean {
   const parts = Object.fromEntries(
@@ -25,7 +26,7 @@ function verify(payload: string, header: string, secret: string): boolean {
 }
 
 function isPaidPlan(value: unknown): value is PlanId {
-  return value === "pro" || value === "max";
+  return typeof value === "string" && PAID_PLANS.some((p) => p.id === value);
 }
 
 /**
@@ -35,8 +36,11 @@ function isPaidPlan(value: unknown): value is PlanId {
  */
 function planFromPriceId(priceId: string | undefined): PlanId | undefined {
   if (!priceId) return undefined;
-  if (priceId === process.env.STRIPE_PRICE_MAX) return "max";
-  if (priceId === process.env.STRIPE_PRICE_PRO) return "pro";
+  for (const plan of PAID_PLANS) {
+    if (plan.stripeEnv.some((name) => process.env[name] === priceId)) {
+      return plan.id;
+    }
+  }
   return undefined;
 }
 
@@ -56,7 +60,7 @@ export async function POST(req: NextRequest) {
   }
 
   const event = JSON.parse(raw);
-  if (!rememberStripeEvent(event.id)) {
+  if (!(await rememberStripeEvent(event.id))) {
     return NextResponse.json({ received: true, duplicate: true });
   }
 
@@ -66,16 +70,22 @@ export async function POST(req: NextRequest) {
     if (event.type === "checkout.session.completed") {
       const userId = obj.metadata?.userId || obj.client_reference_id;
       const plan = obj.metadata?.plan;
-      if (userId && getUser(userId)) {
-        if (!isPaidPlan(plan)) {
-          console.warn(
-            "[stripe] checkout completed without a plan in metadata; keeping existing plan",
-          );
-        } else {
-          setPlan(userId, plan, {
+      const pack = obj.metadata?.pack;
+      if (userId && (await getUser(userId))) {
+        if (pack) {
+          const minutes = Number(obj.metadata?.minutes || 0);
+          if (minutes > 0) {
+            await grantExtraSeconds(userId, minutes * 60);
+          }
+        } else if (isPaidPlan(plan)) {
+          await setPlan(userId, plan, {
             stripeCustomerId: obj.customer,
             stripeSubscriptionId: obj.subscription,
           });
+        } else {
+          console.warn(
+            "[stripe] checkout completed without a plan or pack in metadata; keeping existing plan",
+          );
         }
       }
     }
@@ -85,12 +95,12 @@ export async function POST(req: NextRequest) {
       event.type === "customer.subscription.deleted"
     ) {
       const user =
-        userByStripeCustomer(obj.customer) ||
-        (obj.metadata?.userId ? getUser(obj.metadata.userId) : undefined);
+        (await userByStripeCustomer(obj.customer)) ||
+        (obj.metadata?.userId ? await getUser(obj.metadata.userId) : undefined);
       if (user) {
         const active = ["active", "trialing"].includes(obj.status);
         if (!active) {
-          setPlan(user.id, "free", {
+          await setPlan(user.id, "free", {
             stripeCustomerId: obj.customer,
             stripeSubscriptionId: obj.id,
           });
@@ -104,10 +114,10 @@ export async function POST(req: NextRequest) {
             // Better to leave the customer on their current plan than to guess
             // and hand a Max buyer a Pro allowance.
             console.warn(
-              `[stripe] no plan matched price id "${priceId}"; check STRIPE_PRICE_PRO / STRIPE_PRICE_MAX`,
+              `[stripe] no plan matched price id "${priceId}"; check STRIPE_PRICE_DAILY / STRIPE_PRICE_WEEKLY / STRIPE_PRICE_MONTHLY`,
             );
           } else {
-            setPlan(user.id, plan, {
+            await setPlan(user.id, plan, {
               stripeCustomerId: obj.customer,
               stripeSubscriptionId: obj.id,
             });

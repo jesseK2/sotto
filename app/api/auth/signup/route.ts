@@ -1,9 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  createUser,
-  getUserByEmail,
-  createAuthSession,
-} from "@/lib/db";
+import { createUser, getUserByEmail, createAuthSession } from "@/lib/db";
 import { hashPassword, cookieOptions, SESSION_COOKIE } from "@/lib/auth";
 
 export async function POST(req: Request) {
@@ -21,15 +17,15 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
-  if (getUserByEmail(email)) {
+  if (await getUserByEmail(email)) {
     return NextResponse.json(
       { error: "That email already has an account." },
       { status: 409 },
     );
   }
 
-  const user = createUser(email, hashPassword(password));
-  const token = createAuthSession(user.id);
+  const user = await createUser(email, await hashPassword(password));
+  const token = await createAuthSession(user.id);
   const res = NextResponse.json({ ok: true });
   res.cookies.set(SESSION_COOKIE, token, cookieOptions());
   return res;

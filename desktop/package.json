@@ -1,0 +1,14 @@
+{
+  "name": "sotto-panel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Small always-on-top Sotto panel that Windows leaves out of screen capture",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "selftest": "electron . --selftest"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}

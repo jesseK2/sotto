@@ -29,6 +29,13 @@ primary_region = 'iad'
   min_machines_running = 1
   processes = ['app']
 
+[[http_service.checks]]
+  interval = "10s"
+  timeout = "2s"
+  grace_period = "10s"
+  method = "GET"
+  path = "/api/config"
+
 [[vm]]
   memory = '1gb'
   cpu_kind = 'shared'

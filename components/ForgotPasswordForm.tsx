@@ -36,7 +36,8 @@ export default function ForgotPasswordForm() {
     <main className="wrap" style={{ maxWidth: 460, paddingTop: 60 }}>
       <div className="row" style={{ marginBottom: 28 }}>
         <Link href="/" className="brand">
-          <span className="dot" /> Sotto
+          <img className="brand-mark" src="/sotto-mark.png" alt="" width={20} height={20} />
+          Sotto
         </Link>
         <div className="spacer" />
         <ThemeToggle />

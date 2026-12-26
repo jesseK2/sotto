@@ -15,80 +15,239 @@ export function isUnlimitedEmail(email: string | null | undefined): boolean {
   return [...UNLIMITED_EMAILS, ...extra].includes(wanted);
 }
 
-export type PlanId = "free" | "pro" | "max";
+export type PlanId = "free" | "daily" | "weekly" | "monthly";
 
-/** Longest single call per plan, in minutes. */
-export const FREE_SESSION_MINUTES = 20;
+/** Free plan: this many calls, each capped at this many minutes. */
+export const FREE_TRIALS = 2;
+export const FREE_SESSION_MINUTES = 15;
+
+/** Longest single call on a paid plan, in minutes. */
 export const PAID_SESSION_MINUTES = 40;
 
-/** Free accounts get this many calls of up to FREE_SESSION_MINUTES each. */
-export const FREE_CALLS = 20;
+/** Kept for the budget maths, which counts free usage in call-sized chunks. */
+export const FREE_CALLS = FREE_TRIALS;
+
+/** Prices are shown in Naira. Stripe charges the currency set on its price. */
+export const CURRENCY = "₦";
 
 export type Plan = {
   id: PlanId;
   name: string;
-  priceUsd: number;
-  /** Call minutes included. For the free plan this is a one-off trial budget. */
+  /** One short line that says who the plan is for. */
+  tagline: string;
+  priceNgn: number;
+  /** Billing period the price above covers. */
+  period: "trial" | "day" | "week" | "month";
+  /** Length of one paid period, in days. Drives the usage reset. */
+  periodDays: number;
+  /** What the price is "per", e.g. "/week". Empty on the free plan. */
+  priceNote: string;
+  /** Seconds of call time. Subscriptions are uncapped, so this is the trial. */
   minutes: number;
-  /** Longest single interview/call this plan allows. */
+  /** Longest single call this plan allows. Enforced by budgetFor(). */
   sessionMinutes: number;
+  /** Subscriptions: no monthly minute cap. */
+  unlimitedMinutes: boolean;
+  /** Mock practice interviews. Enforced by POST /api/session. */
+  mockInterviews: boolean;
   blurb: string;
   features: string[];
+  /** Env vars holding the Stripe price id, first one wins. */
+  stripeEnv: string[];
+  /** Env vars holding the Paystack plan code, first one wins. */
+  paystackEnv: string[];
 };
+
+/**
+ * One product, three steps up. Every plan is bigger than the one below it:
+ * Starter ₦2,500 a day (20-minute calls), Professional ₦7,000 a week
+ * (30-minute calls and mock interviews), Premium ₦15,000 a month (40-minute
+ * calls, mock interviews and priority support). The price per day also falls
+ * as the period grows, so the month is both the biggest and the cheapest way
+ * to buy a day of access.
+ *
+ * The app enforces the call limit (budgetFor in lib/db.ts) and the mock gate
+ * (POST /api/session). Never add a line to a card unless the code allows that
+ * plan to do it.
+ */
+const PROMPT_FEATURES = [
+  "Live transcript of the other person, a second behind",
+  "Full AI assistance: an answer drafted as they speak",
+  "Résumé and job description analysis",
+  "Technical and behavioural interview support",
+];
+
+const MOCK_FEATURE = "Mock practice interviews against an AI interviewer";
+
+const NOTES_FEATURE = "Notes after every call, kept in your history";
+
+const callsFeature = (minutes: number) =>
+  `Unlimited calls, up to ${minutes} minutes each`;
 
 export const PLANS: Record<PlanId, Plan> = {
   free: {
     id: "free",
     name: "Free",
-    priceUsd: 0,
-    minutes: FREE_CALLS * FREE_SESSION_MINUTES,
+    tagline: "Try it, no card",
+    priceNgn: 0,
+    period: "trial",
+    periodDays: 0,
+    priceNote: "",
+    minutes: FREE_TRIALS * FREE_SESSION_MINUTES,
     sessionMinutes: FREE_SESSION_MINUTES,
-    blurb: `${FREE_SESSION_MINUTES} minutes per call, up to ${FREE_CALLS} calls. No card.`,
+    unlimitedMinutes: false,
+    mockInterviews: false,
+    blurb: `${FREE_TRIALS} calls of up to ${FREE_SESSION_MINUTES} minutes. No card.`,
     features: [
+      `${FREE_TRIALS} free calls, ${FREE_SESSION_MINUTES} minutes each`,
+      `${FREE_TRIALS * FREE_SESSION_MINUTES} minutes in total`,
       "Live transcript",
-      "Suggested answers",
-      `${FREE_SESSION_MINUTES} minutes per call`,
-      `${FREE_CALLS} free calls (${FREE_CALLS * FREE_SESSION_MINUTES} minutes)`,
+      "Auto answers",
+      "Résumé and job description grounding",
+      "Notes written after each call",
+      "No mock interviews — those start on Professional",
     ],
+    stripeEnv: [],
+    paystackEnv: [],
   },
-  pro: {
-    id: "pro",
-    name: "Pro",
-    priceUsd: 9,
-    minutes: 600,
-    sessionMinutes: PAID_SESSION_MINUTES,
-    blurb: `10 hours a month, ${PAID_SESSION_MINUTES} minutes per interview.`,
+  daily: {
+    id: "daily",
+    name: "Starter",
+    tagline: "Daily plan",
+    priceNgn: 2500,
+    period: "day",
+    periodDays: 1,
+    priceNote: "/day",
+    minutes: 0,
+    sessionMinutes: 20,
+    unlimitedMinutes: true,
+    mockInterviews: false,
+    blurb: "One day, calls up to 20 minutes. For a single interview tomorrow.",
     features: [
-      "Live transcript",
-      "Suggested answers + coding hints",
-      `${PAID_SESSION_MINUTES} minutes per interview`,
-      "600 minutes / month (~15 interviews)",
-      "Session history & transcripts",
+      callsFeature(20),
+      ...PROMPT_FEATURES,
+      NOTES_FEATURE,
+      "No mock interviews — they start on Professional",
     ],
+    stripeEnv: ["STRIPE_PRICE_DAILY"],
+    paystackEnv: ["PAYSTACK_PLAN_DAILY"],
   },
-  max: {
-    id: "max",
-    name: "Max",
-    priceUsd: 19,
-    minutes: 2000,
-    sessionMinutes: PAID_SESSION_MINUTES,
-    blurb: "33 hours a month for heavy use or a full job search.",
+  weekly: {
+    id: "weekly",
+    name: "Professional",
+    tagline: "Weekly plan",
+    priceNgn: 7000,
+    period: "week",
+    periodDays: 7,
+    priceNote: "/week",
+    minutes: 0,
+    sessionMinutes: 30,
+    unlimitedMinutes: true,
+    mockInterviews: true,
+    blurb:
+      "A week, calls up to 30 minutes, plus mock interviews — ₦1,000 a day, less than half the day-pass price.",
     features: [
-      "Everything in Pro",
-      `${PAID_SESSION_MINUTES} minutes per interview`,
-      "2,000 minutes / month (~50 interviews)",
-      "Priority answer models",
-      "Email support",
+      callsFeature(30),
+      "10 minutes longer per call than Starter",
+      ...PROMPT_FEATURES,
+      MOCK_FEATURE,
+      NOTES_FEATURE,
     ],
+    stripeEnv: ["STRIPE_PRICE_WEEKLY"],
+    paystackEnv: ["PAYSTACK_PLAN_WEEKLY"],
+  },
+  monthly: {
+    id: "monthly",
+    name: "Premium",
+    tagline: "Monthly plan",
+    priceNgn: 15000,
+    period: "month",
+    periodDays: 30,
+    priceNote: "/month",
+    minutes: 0,
+    sessionMinutes: PAID_SESSION_MINUTES,
+    unlimitedMinutes: true,
+    mockInterviews: true,
+    blurb:
+      "Everything, for 30 days: the longest calls, mock interviews and the lowest day rate — ₦500 a day.",
+    features: [
+      callsFeature(PAID_SESSION_MINUTES),
+      "The longest call of any plan — 10 minutes more than Professional",
+      ...PROMPT_FEATURES,
+      MOCK_FEATURE,
+      NOTES_FEATURE,
+      "Priority support — your messages answered first",
+    ],
+    stripeEnv: ["STRIPE_PRICE_MONTHLY", "STRIPE_PRICE_PRO"],
+    paystackEnv: ["PAYSTACK_PLAN_MONTHLY"],
   },
 };
 
-export const PAID_PLANS: Plan[] = [PLANS.pro, PLANS.max];
+export type PaidPlan = Plan & { id: Exclude<PlanId, "free"> };
+
+export const PAID_PLANS = [PLANS.daily, PLANS.weekly, PLANS.monthly] as PaidPlan[];
+
+/** Top-up minute packs for free-plan users who need a little more time. */
+export type CreditPack = {
+  id: string;
+  name: string;
+  minutes: number;
+  priceNgn: number;
+  /** Env vars holding the Stripe price id, first one wins. */
+  stripeEnv: string[];
+};
+
+export const CREDIT_PACKS: CreditPack[] = [
+  { id: "pack30", name: "30 minutes", minutes: 30, priceNgn: 800, stripeEnv: ["STRIPE_PRICE_PACK_30"] },
+  { id: "pack60", name: "60 minutes", minutes: 60, priceNgn: 1400, stripeEnv: ["STRIPE_PRICE_PACK_60"] },
+  { id: "pack120", name: "120 minutes", minutes: 120, priceNgn: 2500, stripeEnv: ["STRIPE_PRICE_PACK_120"] },
+];
+
+/** Length of one paid period in milliseconds, used to reset usage. */
+export function periodMs(plan: PlanId): number {
+  return PLANS[plan].periodDays * 86400_000;
+}
+
+/** Old subscriptions used "pro"/"max"/"yearly"; keep them working. */
+export function normalizePlan(plan: string | null | undefined): PlanId {
+  if (plan === "daily" || plan === "weekly" || plan === "monthly") return plan;
+  if (plan === "pro" || plan === "max" || plan === "yearly") return "monthly";
+  return "free";
+}
+
+export function isPaidPlanId(value: unknown): value is Exclude<PlanId, "free"> {
+  return value === "daily" || value === "weekly" || value === "monthly";
+}
 
 export function minutesFor(plan: string): number {
-  return (PLANS[plan as PlanId] ?? PLANS.free).minutes;
+  return PLANS[normalizePlan(plan)].minutes;
 }
 
 export function sessionMinutesFor(plan: string): number {
-  return (PLANS[plan as PlanId] ?? PLANS.free).sessionMinutes;
+  return PLANS[normalizePlan(plan)].sessionMinutes;
 }
+
+/** Mock practice interviews start on Professional. */
+export function mockAllowedFor(plan: string): boolean {
+  return PLANS[normalizePlan(plan)].mockInterviews;
+}
+
+export function planNameFor(plan: string): string {
+  return PLANS[normalizePlan(plan)].name;
+}
+
+/** "₦1,500" for whole naira, "₦1,500.50" when kobo matter. */
+export function priceLabel(amount: number): string {
+  const whole = Number.isInteger(amount);
+  const [head, tail] = (whole ? String(amount) : amount.toFixed(2)).split(".");
+  const grouped = head.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${CURRENCY}${grouped}${tail ? `.${tail}` : ""}`;
+}
+
+/** What one plan costs per day of access, for the small print. */
+export function perDay(plan: Plan): number {
+  return plan.periodDays > 0 ? Math.round(plan.priceNgn / plan.periodDays) : 0;
+}
+
+/** Cheapest advertised entry point, shown in the nav and hero. */
+export const FROM_PRICE = PLANS.daily.priceNgn;

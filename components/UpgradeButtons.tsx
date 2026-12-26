@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import type { PlanId } from "@/lib/plans";
 
 export default function UpgradeButtons({
   plan,
   price,
   label,
 }: {
-  plan: "pro" | "max";
+  plan: Exclude<PlanId, "free">;
   price: number;
   label?: string;
 }) {
@@ -44,7 +45,7 @@ export default function UpgradeButtons({
         onClick={go}
         disabled={busy}
       >
-        {busy ? "Opening checkout…" : (label ?? `Subscribe — $${price}/mo`)}
+        {busy ? "Opening checkout…" : (label ?? `Subscribe — $${price}`)}
       </button>
       {msg ? (
         <p className="error" style={{ margin: "10px 0 0" }}>
