@@ -32,7 +32,7 @@ export const CURRENCY = "₦";
 
 /**
  * Which money prices are shown in. Naira for Nigeria (Paystack), US dollars
- * for the rest of the world (Stripe). The visitor's country picks one.
+ * for the rest of the world (Polar). The visitor's country picks one.
  */
 export type Currency = "NGN" | "USD";
 
@@ -72,6 +72,8 @@ export type Plan = {
   stripeUsdEnv: string[];
   /** Env vars holding the Paystack plan code, first one wins. */
   paystackEnv: string[];
+  /** Env vars holding the Polar product id for dollar payments, first one wins. */
+  polarEnv: string[];
 };
 
 /**
@@ -128,6 +130,7 @@ export const PLANS: Record<PlanId, Plan> = {
     stripeEnv: [],
     stripeUsdEnv: [],
     paystackEnv: [],
+    polarEnv: [],
   },
   daily: {
     id: "daily",
@@ -153,6 +156,7 @@ export const PLANS: Record<PlanId, Plan> = {
     stripeEnv: ["STRIPE_PRICE_DAILY"],
     stripeUsdEnv: ["STRIPE_PRICE_DAILY_USD"],
     paystackEnv: ["PAYSTACK_PLAN_DAILY"],
+    polarEnv: ["POLAR_PRODUCT_DAILY"],
   },
   weekly: {
     id: "weekly",
@@ -181,6 +185,7 @@ export const PLANS: Record<PlanId, Plan> = {
     stripeEnv: ["STRIPE_PRICE_WEEKLY"],
     stripeUsdEnv: ["STRIPE_PRICE_WEEKLY_USD"],
     paystackEnv: ["PAYSTACK_PLAN_WEEKLY"],
+    polarEnv: ["POLAR_PRODUCT_WEEKLY"],
   },
   monthly: {
     id: "monthly",
@@ -210,6 +215,7 @@ export const PLANS: Record<PlanId, Plan> = {
     stripeEnv: ["STRIPE_PRICE_MONTHLY", "STRIPE_PRICE_PRO"],
     stripeUsdEnv: ["STRIPE_PRICE_MONTHLY_USD"],
     paystackEnv: ["PAYSTACK_PLAN_MONTHLY"],
+    polarEnv: ["POLAR_PRODUCT_MONTHLY"],
   },
 };
 
@@ -227,12 +233,14 @@ export type CreditPack = {
   priceUsd: number;
   /** Env vars holding the Stripe price id, first one wins. */
   stripeEnv: string[];
+  /** Env vars holding the Polar product id for dollar payments, first one wins. */
+  polarEnv: string[];
 };
 
 export const CREDIT_PACKS: CreditPack[] = [
-  { id: "pack30", name: "30 minutes", minutes: 30, priceNgn: 800, priceUsd: 2, stripeEnv: ["STRIPE_PRICE_PACK_30"] },
-  { id: "pack60", name: "60 minutes", minutes: 60, priceNgn: 1400, priceUsd: 4, stripeEnv: ["STRIPE_PRICE_PACK_60"] },
-  { id: "pack120", name: "120 minutes", minutes: 120, priceNgn: 2500, priceUsd: 6, stripeEnv: ["STRIPE_PRICE_PACK_120"] },
+  { id: "pack30", name: "30 minutes", minutes: 30, priceNgn: 800, priceUsd: 2, stripeEnv: ["STRIPE_PRICE_PACK_30"], polarEnv: ["POLAR_PRODUCT_PACK_30"] },
+  { id: "pack60", name: "60 minutes", minutes: 60, priceNgn: 1400, priceUsd: 4, stripeEnv: ["STRIPE_PRICE_PACK_60"], polarEnv: ["POLAR_PRODUCT_PACK_60"] },
+  { id: "pack120", name: "120 minutes", minutes: 120, priceNgn: 2500, priceUsd: 6, stripeEnv: ["STRIPE_PRICE_PACK_120"], polarEnv: ["POLAR_PRODUCT_PACK_120"] },
 ];
 
 /** Length of one paid period in milliseconds, used to reset usage. */

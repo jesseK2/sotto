@@ -1,38 +1,42 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { userFromRequest } from "@/lib/auth";
+import { isPolarId, polar } from "@/lib/polar";
 
 /**
- * Opens the Stripe billing portal, where a subscriber can change the payment
- * method, download invoices, or cancel. Cheap to call: Stripe mints a one-off
- * portal URL each time.
+ * Opens the Polar customer portal for a dollar subscriber, where they can
+ * change the card, download invoices, or cancel. Polar mints a one-off
+ * session URL each time. Naira subscriptions go through Paystack, which has
+ * no billing portal: those customers use Cancel renewal on the dashboard.
  */
 export async function POST(req: NextRequest) {
   const user = await userFromRequest(req);
   if (!user) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
 
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (process.env.PAYSTACK_SECRET_KEY && !key) {
+  if (!process.env.POLAR_ACCESS_TOKEN) {
     return NextResponse.json(
       {
         error: "no-billing-portal",
-        message:
-          "Paystack has no billing portal. Use Cancel renewal on the dashboard to stop the next charge; your plan ends on its renewal date.",
+        message: process.env.PAYSTACK_SECRET_KEY
+          ? "Paystack has no billing portal. Use Cancel renewal on the dashboard to stop the next charge; your plan ends on its renewal date."
+          : "Add POLAR_ACCESS_TOKEN to .env to manage billing.",
       },
-      { status: 400 },
-    );
-  }
-  if (!key) {
-    return NextResponse.json(
-      {
-        error: "stripe-not-configured",
-        message: "Add STRIPE_SECRET_KEY to .env to manage billing.",
-      },
-      { status: 503 },
+      { status: process.env.PAYSTACK_SECRET_KEY ? 400 : 503 },
     );
   }
 
-  if (!user.stripe_customer_id) {
+  const customerId = user.stripe_customer_id;
+  if (!isPolarId(customerId)) {
+    if (user.billing_email_token) {
+      return NextResponse.json(
+        {
+          error: "no-billing-portal",
+          message:
+            "Paystack has no billing portal. Use Cancel renewal on the dashboard to stop the next charge; your plan ends on its renewal date.",
+        },
+        { status: 400 },
+      );
+    }
     return NextResponse.json(
       {
         error: "no-subscription",
@@ -43,33 +47,26 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const form = new URLSearchParams({
-    customer: user.stripe_customer_id,
-    return_url: `${req.nextUrl.origin}/dashboard`,
-  });
-
-  const res = await fetch("https://api.stripe.com/v1/billing_portal/sessions", {
+  const res = await polar("/customer-sessions/", {
     method: "POST",
-    headers: {
-      authorization: `Bearer ${key}`,
-      "content-type": "application/x-www-form-urlencoded",
+    body: {
+      customer_id: customerId,
+      return_url: `${req.nextUrl.origin}/dashboard`,
     },
-    body: form.toString(),
   });
-
-  const json: any = await res.json();
-  if (!res.ok) {
-    console.error("[stripe portal]", json?.error?.message);
+  const url = res.json?.customer_portal_url as string | undefined;
+  if (!res.ok || !url) {
+    const message =
+      (typeof res.json?.detail === "string" && res.json.detail) || "";
+    console.error("[polar portal]", message || res.status);
     return NextResponse.json(
       {
         error: "portal-failed",
-        message:
-          json?.error?.message ||
-          "Stripe could not open the billing portal. Check that a portal configuration is active in the Stripe dashboard.",
+        message: message || "Polar could not open the billing portal. Please try again.",
       },
       { status: 502 },
     );
   }
 
-  return NextResponse.json({ url: json.url });
+  return NextResponse.json({ url });
 }

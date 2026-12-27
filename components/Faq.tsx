@@ -91,7 +91,7 @@ export default function Faq() {
     currency === "USD"
       ? {
           q: "How do I pay?",
-          a: `Outside Nigeria prices are in US dollars: Starter ${usdLabel(PLANS.daily.priceUsd)} a day, Professional ${usdLabel(PLANS.weekly.priceUsd)} a week and Premium ${usdLabel(PLANS.monthly.priceUsd)} a month. Payment is by card through Stripe, and the plan renews until you stop it on the dashboard.`,
+          a: `Outside Nigeria prices are in US dollars: Starter ${usdLabel(PLANS.daily.priceUsd)} a day, Professional ${usdLabel(PLANS.weekly.priceUsd)} a week and Premium ${usdLabel(PLANS.monthly.priceUsd)} a month. Payment is by card through Polar, and the plan renews until you stop it on the dashboard.`,
         }
       : {
           q: "How do I pay?",

@@ -92,7 +92,7 @@ export default function PricingSection({
       <p className="small muted" style={{ marginTop: 14 }}>
         Start free: {FREE_TRIALS} calls of {FREE_SESSION_MINUTES} minutes, no card.{" "}
         {currency === "USD"
-          ? "Paid plans are charged in US dollars by card through Stripe and renew each day, week or month until you stop them; access stays on until the paid period ends."
+          ? "Paid plans are charged in US dollars by card through Polar and renew each day, week or month until you stop them; access stays on until the paid period ends."
           : "Paid plans run through Paystack and renew each day, week or month until you stop them; access stays on until the paid period ends."}
       </p>
 

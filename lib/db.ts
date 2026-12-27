@@ -9,6 +9,7 @@ import {
   periodMs,
   sessionMinutesFor,
 } from "./plans";
+import { isPolarId } from "./polar";
 
 /**
  * Data access.
@@ -430,13 +431,11 @@ export async function budgetFor(userId: string): Promise<Budget> {
     callsLimit: isFree ? FREE_CALLS : null,
     cancelPending: !!u.renewal_stopped,
     canManageBilling: !isFree && !u.unlimited,
-    // Paystack needs its subscription code and email token. Stripe only needs
-    // its subscription id (Paystack codes are SUB_…, Stripe ids are sub_…).
+    // Paystack needs its subscription code and email token. Polar only needs
+    // its subscription id (a UUID). (Paystack codes are SUB_….)
     cancelReady:
       (!!u.stripe_subscription_id && !!u.billing_email_token) ||
-      (!!u.stripe_subscription_id &&
-        /^sub_/.test(u.stripe_subscription_id) &&
-        !!process.env.STRIPE_SECRET_KEY),
+      (isPolarId(u.stripe_subscription_id) && !!process.env.POLAR_ACCESS_TOKEN),
   };
 }
 
@@ -528,6 +527,12 @@ export async function saveBillingSubscription(
     "UPDATE users SET stripe_subscription_id = COALESCE(?, stripe_subscription_id), billing_email_token = COALESCE(?, billing_email_token) WHERE id = ?",
     [input.subscriptionId ?? null, input.emailToken ?? null, userId],
   );
+}
+
+/** The customer turned renewal back on in Polar. */
+export async function resumeRenewal(userId: string) {
+  const d = await db();
+  await d.run("UPDATE users SET renewal_stopped = 0 WHERE id = ?", [userId]);
 }
 
 /**

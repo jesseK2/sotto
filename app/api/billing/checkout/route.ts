@@ -3,13 +3,14 @@ import type { NextRequest } from "next/server";
 import { userFromRequest } from "@/lib/auth";
 import { CREDIT_PACKS, PAID_PLANS } from "@/lib/plans";
 import { getCurrency } from "@/lib/currency";
+import { polar } from "@/lib/polar";
 
 /**
- * Naira payments go through Paystack from a Nigerian business (Stripe does not
- * open accounts in Nigeria). Dollar payments for buyers outside Nigeria go
- * through Stripe Checkout, with the price set here in code so only
- * STRIPE_SECRET_KEY is needed. For Naira, Stripe stays as a fallback when
- * PAYSTACK_SECRET_KEY is not set.
+ * Naira payments go through Paystack from a Nigerian business.
+ * Dollar payments for buyers outside Nigeria go through Polar, a merchant of
+ * record: Polar takes the card payment and pays out to the seller, so no
+ * Stripe account is needed. Every plan and pack is a product in Polar; its id
+ * lives in .env (run `node scripts/polar-setup.mjs` to create them).
  */
 async function paystack(path: string, body: unknown) {
   const res = await fetch(`https://api.paystack.co${path}`, {
@@ -32,45 +33,38 @@ function envValue(names: string[]): string | undefined {
   return names.map((name) => process.env[name]).find((value) => !!value);
 }
 
-async function stripeCheckout(key: string, form: URLSearchParams) {
-  const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+async function polarCheckout(input: {
+  productId: string;
+  userId: string;
+  successUrl: string;
+  metadata: Record<string, string>;
+}) {
+  const res = await polar("/checkouts/", {
     method: "POST",
-    headers: {
-      authorization: `Bearer ${key}`,
-      "content-type": "application/x-www-form-urlencoded",
+    body: {
+      products: [input.productId],
+      external_customer_id: input.userId,
+      success_url: input.successUrl,
+      metadata: input.metadata,
     },
-    body: form.toString(),
   });
-  const json: any = await res.json().catch(() => ({}));
   if (!res.ok) {
-    console.error("[stripe]", json?.error?.message);
-    return { error: json?.error?.message || "Stripe rejected the request." };
+    console.error("[polar] checkout", res.json?.detail || res.json?.error || res.status);
+    return {
+      error:
+        (typeof res.json?.detail === "string" && res.json.detail) ||
+        "Polar rejected the request. Please try again.",
+    };
   }
-  return { url: json.url as string };
+  const url = res.json?.url as string | undefined;
+  if (!url) return { error: "Polar did not return a checkout link." };
+  return { url };
 }
 
-/** A price written on the checkout session itself, so no Stripe product is needed. */
-function inlinePrice(
-  form: URLSearchParams,
-  opts: {
-    currency: string;
-    /** Smallest unit: cents for USD. */
-    unitAmount: number;
-    name: string;
-    interval?: "day" | "week" | "month";
-  },
-) {
-  form.set("line_items[0][price_data][currency]", opts.currency);
-  form.set("line_items[0][price_data][unit_amount]", String(opts.unitAmount));
-  form.set("line_items[0][price_data][product_data][name]", opts.name);
-  if (opts.interval) {
-    form.set("line_items[0][price_data][recurring][interval]", opts.interval);
-  }
-  form.set("line_items[0][quantity]", "1");
-}
-
-const NO_STRIPE =
-  "Dollar payments need STRIPE_SECRET_KEY on the server. Add it in Sites → Secrets, then try again.";
+const NO_PAYSTACK =
+  "Naira payments need PAYSTACK_SECRET_KEY on the server. Add it in Sites → Secrets, then try again.";
+const NO_POLAR =
+  "Dollar payments need POLAR_ACCESS_TOKEN and the POLAR_PRODUCT_* ids on the server. Run node scripts/polar-setup.mjs, add them in Sites → Secrets, then try again.";
 
 export async function POST(req: NextRequest) {
   const user = await userFromRequest(req);
@@ -86,7 +80,7 @@ export async function POST(req: NextRequest) {
   // on the page. The browser cannot pick the other one.
   const currency = await getCurrency();
   const paystackKey = process.env.PAYSTACK_SECRET_KEY;
-  const stripeKey = process.env.STRIPE_SECRET_KEY;
+  const polarToken = process.env.POLAR_ACCESS_TOKEN;
 
   // Credit pack (one-off minutes top-up).
   const pack = body.pack
@@ -97,7 +91,13 @@ export async function POST(req: NextRequest) {
   }
 
   if (pack) {
-    if (currency === "NGN" && paystackKey) {
+    if (currency === "NGN") {
+      if (!paystackKey) {
+        return NextResponse.json(
+          { error: "billing-not-configured", message: NO_PAYSTACK },
+          { status: 503 },
+        );
+      }
       try {
         const data = await paystack("/transaction/initialize", {
           email: user.email,
@@ -115,57 +115,29 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (!stripeKey) {
+    const productId = envValue(pack.polarEnv);
+    if (!polarToken || !productId) {
       return NextResponse.json(
-        currency === "USD"
-          ? { error: "billing-not-configured", message: NO_STRIPE }
-          : {
-              error: "billing-not-configured",
-              message:
-                "Add PAYSTACK_SECRET_KEY (Naira) or STRIPE_SECRET_KEY and " +
-                pack.stripeEnv.join(" (or ") +
-                " to .env to take payments.",
-            },
+        {
+          error: "billing-not-configured",
+          message:
+            "Dollar payments need POLAR_ACCESS_TOKEN and " +
+            pack.polarEnv.join(" (or ") +
+            ". Run node scripts/polar-setup.mjs, add them in Sites → Secrets, then try again.",
+        },
         { status: 503 },
       );
     }
-
-    const form = new URLSearchParams({
-      mode: "payment",
-      success_url: `${origin}/dashboard?toppedup=1`,
-      cancel_url: `${origin}/pricing?cancelled=1`,
-      client_reference_id: user.id,
-      customer_email: user.email,
-      "metadata[userId]": user.id,
-      "metadata[pack]": pack.id,
-      "metadata[minutes]": String(pack.minutes),
+    const out = await polarCheckout({
+      productId,
+      userId: user.id,
+      successUrl: `${origin}/dashboard?toppedup=1`,
+      metadata: {
+        userId: user.id,
+        pack: pack.id,
+        minutes: String(pack.minutes),
+      },
     });
-
-    if (currency === "USD") {
-      inlinePrice(form, {
-        currency: "usd",
-        unitAmount: Math.round(pack.priceUsd * 100),
-        name: `Sotto ${pack.name} top-up`,
-      });
-    } else {
-      const priceId = envValue(pack.stripeEnv);
-      if (!priceId) {
-        return NextResponse.json(
-          {
-            error: "billing-not-configured",
-            message:
-              "Add PAYSTACK_SECRET_KEY (Naira) or STRIPE_SECRET_KEY and " +
-              pack.stripeEnv.join(" (or ") +
-              " to .env to take payments.",
-          },
-          { status: 503 },
-        );
-      }
-      form.set("line_items[0][price]", priceId);
-      form.set("line_items[0][quantity]", "1");
-    }
-
-    const out = await stripeCheckout(stripeKey, form);
     if (out.error) return NextResponse.json({ error: out.error }, { status: 502 });
     return NextResponse.json({ url: out.url });
   }
@@ -175,7 +147,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unknown plan." }, { status: 400 });
   }
 
-  if (currency === "NGN" && paystackKey) {
+  if (currency === "NGN") {
+    if (!paystackKey) {
+      return NextResponse.json(
+        { error: "billing-not-configured", message: NO_PAYSTACK },
+        { status: 503 },
+      );
+    }
     const planCode = envValue(target.paystackEnv);
     if (!planCode) {
       return NextResponse.json(
@@ -203,66 +181,25 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  if (!stripeKey) {
+  const productId = envValue(target.polarEnv);
+  if (!polarToken || !productId) {
     return NextResponse.json(
-      currency === "USD"
-        ? { error: "billing-not-configured", message: NO_STRIPE }
-        : {
-            error: "billing-not-configured",
-            message:
-              "Add PAYSTACK_SECRET_KEY (Naira) or STRIPE_SECRET_KEY and " +
-              target.stripeEnv.join(" (or ") +
-              " to .env to take payments.",
-          },
+      {
+        error: "billing-not-configured",
+        message:
+          "Dollar payments need POLAR_ACCESS_TOKEN and " +
+          target.polarEnv.join(" (or ") +
+          ". Run node scripts/polar-setup.mjs, add them in Sites → Secrets, then try again.",
+      },
       { status: 503 },
     );
   }
-
-  const form = new URLSearchParams({
-    mode: "subscription",
-    success_url: `${origin}/dashboard?upgraded=1&plan=${target.id}`,
-    cancel_url: `${origin}/pricing?cancelled=1`,
-    client_reference_id: user.id,
-    customer_email: user.email,
-    "subscription_data[metadata][userId]": user.id,
-    "subscription_data[metadata][plan]": target.id,
-    "metadata[userId]": user.id,
-    "metadata[plan]": target.id,
-    allow_promotion_codes: "true",
+  const out = await polarCheckout({
+    productId,
+    userId: user.id,
+    successUrl: `${origin}/dashboard?upgraded=1&plan=${target.id}`,
+    metadata: { userId: user.id, plan: target.id },
   });
-
-  if (currency === "USD") {
-    const priceId = envValue(target.stripeUsdEnv);
-    if (priceId) {
-      form.set("line_items[0][price]", priceId);
-      form.set("line_items[0][quantity]", "1");
-    } else {
-      inlinePrice(form, {
-        currency: "usd",
-        unitAmount: Math.round(target.priceUsd * 100),
-        name: `Sotto ${target.name}`,
-        interval: target.period as "day" | "week" | "month",
-      });
-    }
-  } else {
-    const priceId = envValue(target.stripeEnv);
-    if (!priceId) {
-      return NextResponse.json(
-        {
-          error: "billing-not-configured",
-          message:
-            "Add PAYSTACK_SECRET_KEY (Naira) or STRIPE_SECRET_KEY and " +
-            target.stripeEnv.join(" (or ") +
-            " to .env to take payments.",
-        },
-        { status: 503 },
-      );
-    }
-    form.set("line_items[0][price]", priceId);
-    form.set("line_items[0][quantity]", "1");
-  }
-
-  const out = await stripeCheckout(stripeKey, form);
   if (out.error) return NextResponse.json({ error: out.error }, { status: 502 });
   return NextResponse.json({ url: out.url });
 }
