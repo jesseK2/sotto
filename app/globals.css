@@ -503,7 +503,7 @@ ul.plain li {
 
 .compare {
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr;
+  grid-template-columns: 0.9fr 1.4fr;
   font-size: 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -517,7 +517,7 @@ ul.plain li {
   color: var(--muted);
 }
 
-.compare > div:nth-child(-n + 3) {
+.compare > div:nth-child(-n + 2) {
   border-top: none;
   background: var(--panel-2);
   color: var(--text);
@@ -1178,12 +1178,6 @@ ul.plain li {
   .cols-2 {
     grid-template-columns: 1fr;
   }
-  .compare {
-    grid-template-columns: 1fr 1fr;
-  }
-  .compare > div:nth-child(3n) {
-    display: none;
-  }
   .dash {
     grid-template-columns: 1fr;
     align-content: start;
@@ -1386,7 +1380,7 @@ ul.plain li {
   }
 }
 
-/* -------------------------------------------------- marketing (Parakeet-style) */
+/* -------------------------------------------------- marketing
 .nav-shell {
   position: sticky;
   top: 0;
@@ -1822,12 +1816,8 @@ ul.plain li {
 }
 
 @media (max-width: 960px) {
-  /* Keep the competitor column: on a phone the comparison is the point. */
   .compare {
-    grid-template-columns: 1.15fr 1fr 1fr;
-  }
-  .compare > div:nth-child(3n) {
-    display: block;
+    grid-template-columns: 0.9fr 1.4fr;
   }
   .compare > div {
     padding: 10px 11px;

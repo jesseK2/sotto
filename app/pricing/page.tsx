@@ -68,44 +68,38 @@ export default async function PricingPage() {
 
         <section className="section">
           <div className="section-title" data-reveal="">
-            <span className="eyebrow">Compare</span>
+            <span className="eyebrow">Plans</span>
             <h2>What you get for the money</h2>
             <p>
+              Sotto prices are in{" "}
               {currency === "USD"
-                ? `Parakeet AI figures are the US prices their page and independent reviews showed on 4 Dec 2026, in dollars. Sotto prices are in US dollars: ${formatPrice(planPrice(PLANS.daily, currency), currency)} a day, ${formatPrice(planPrice(PLANS.weekly, currency), currency)} a week and ${formatPrice(planPrice(PLANS.monthly, currency), currency)} a month.`
-                : `Parakeet AI sells in US dollars and does not list naira prices; check their site for current prices. Sotto prices are in naira: ${priceLabel(PLANS.daily.priceNgn)} a day, ${priceLabel(PLANS.weekly.priceNgn)} a week and ${priceLabel(PLANS.monthly.priceNgn)} a month.`}
+                ? `US dollars: ${formatPrice(planPrice(PLANS.daily, currency), currency)} a day, ${formatPrice(planPrice(PLANS.weekly, currency), currency)} a week and ${formatPrice(planPrice(PLANS.monthly, currency), currency)} a month.`
+                : `naira: ${priceLabel(PLANS.daily.priceNgn)} a day, ${priceLabel(PLANS.weekly.priceNgn)} a week and ${priceLabel(PLANS.monthly.priceNgn)} a month.`}
             </p>
           </div>
           <div className="compare">
             <div>What you get</div>
             <div>Sotto</div>
-            <div>Parakeet AI</div>
 
             <div>Free try</div>
             <div className="ours">
               {FREE_TRIALS} calls × {FREE_SESSION_MINUTES} minutes (
               {FREE_TRIALS * FREE_SESSION_MINUTES} min)
             </div>
-            <div>10 sessions × 10 minutes</div>
 
             <div>Day pass</div>
             <div className="ours">
               {formatPrice(planPrice(PLANS.daily, currency), currency)}/day
             </div>
-            <div>No day pass</div>
 
             <div>Weekly</div>
             <div className="ours">
               {formatPrice(planPrice(PLANS.weekly, currency), currency)}/week
             </div>
-            <div>{currency === "USD" ? "$78/week" : "Priced in US dollars"}</div>
 
             <div>Monthly</div>
             <div className="ours">
               {formatPrice(planPrice(PLANS.monthly, currency), currency)}/month
-            </div>
-            <div>
-              {currency === "USD" ? "$149.90/month" : "Priced in US dollars"}
             </div>
 
             <div>Longest single call</div>
@@ -113,30 +107,20 @@ export default async function PricingPage() {
               {PLANS.daily.sessionMinutes} / {PLANS.weekly.sessionMinutes} /{" "}
               {PLANS.monthly.sessionMinutes} min by plan
             </div>
-            <div>~30 minutes per credit</div>
 
             <div>Mock practice interviews</div>
             <div className="ours">Professional and Premium</div>
-            <div>Included</div>
 
             <div>Answers per call</div>
             <div className="ours">Unlimited</div>
-            <div>Included</div>
 
             <div>Credits to manage</div>
             <div className="ours">None — one price per period</div>
-            <div>
-              {currency === "USD"
-                ? "From $38 per credit hour"
-                : "Sold in credit hours"}
-            </div>
 
             <div>Where it runs</div>
             <div className="ours">Browser, phone, nothing to install</div>
-            <div>Desktop app and browser</div>
           </div>
           <p className="small" style={{ marginTop: 12 }}>
-            Check the competitor&apos;s site before you rely on those figures.
             Sotto prices are what this deployment charges today.
           </p>
         </section>

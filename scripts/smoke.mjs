@@ -93,7 +93,7 @@ async function main() {
   check("pricing shows the day price", pricing.text.includes("2,500"));
   check("pricing shows 30 free minutes", pricing.text.includes("30 minutes in total") || pricing.text.includes("30"), "2 × 15 not rendered");
   check("pricing lists the per-plan call limits", pricing.text.includes("min by plan"));
-  check("pricing still mentions Parakeet", /Parakeet/i.test(pricing.text));
+  check("pricing has no Parakeet mention", !/Parakeet/i.test(pricing.text), "competitor name on /pricing");
 
   /* -------------------------------------------------------------- auth */
   console.log("\nAuth");

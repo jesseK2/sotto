@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import { LANGUAGES, MODELS } from "@/lib/models";
 
 /**
- * Creating a call takes two short steps, the way Parakeet does it: what the
- * call is about, then how answers should be written. Both live in one sheet so
- * a phone never scrolls through a wall of fields.
+ * Creating a call takes two short steps: what the call is about, then how
+ * answers should be written. Both live in one sheet so a phone never scrolls
+ * through a wall of fields.
  */
 export default function NewSessionForm({
   label = "New session",
