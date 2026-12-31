@@ -4,6 +4,7 @@ import {
   answerTimingStats,
   budgetFor,
   createCallSession,
+  deleteCallSession,
   getCallSession,
   listCallSessions,
   listSessionAnswers,
@@ -56,6 +57,22 @@ export async function GET(req: NextRequest) {
     },
     timing: await answerTimingStats(session.id),
   });
+}
+
+/** Deletes one of the signed-in user's sessions and all of its content. */
+export async function DELETE(req: NextRequest) {
+  const user = await userFromRequest(req);
+  if (!user) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
+
+  const id = req.nextUrl.searchParams.get("id");
+  if (!id) return NextResponse.json({ error: "Missing id." }, { status: 400 });
+
+  const session = await getCallSession(id);
+  if (!session || session.user_id !== user.id) {
+    return NextResponse.json({ error: "Session not found." }, { status: 404 });
+  }
+  await deleteCallSession(user.id, id);
+  return NextResponse.json({ ok: true });
 }
 
 export async function POST(req: NextRequest) {

@@ -43,15 +43,19 @@ const GROUPS: { id: string; label: string; items: { q: string; a: string }[] }[]
     items: [
       {
         q: "Is a bot in my meeting?",
-        a: "No. Sotto never joins the call. It captures audio locally in your browser and sends that audio to the transcription and answer services.",
+        a: "No. Sotto never joins the call. It captures audio locally in your browser and sends the audio only to the speech-to-text service (Deepgram, or your browser's own speech engine). The written transcript is then sent to the AI answer service.",
       },
       {
         q: "Do you record the call?",
-        a: "We don't store audio. What is stored is the transcript and the answers, so you can go back over a session, and you can delete a session from your dashboard.",
+        a: "No. Sotto does not record or store audio. It stores the written transcript, your answers and the notes so you can go back over a session. You can delete any session, résumé or document in your dashboard, or delete your whole account there.",
       },
       {
         q: "Who can see my sessions?",
-        a: "Only you. Every transcript and session row is scoped to your account on the server, and signed-out requests are refused.",
+        a: "Only you. Every transcript and session is tied to your account on the server, and signed-out requests are refused. The full detail is in the privacy policy at /privacy.",
+      },
+      {
+        q: "Can I use Sotto in any interview?",
+        a: "Use it only where AI help is allowed. Many employers forbid live AI help in interviews and tests. Recording or transcribing another person can also need their consent by law. Check the rules that apply to you before you use Sotto.",
       },
     ],
   },

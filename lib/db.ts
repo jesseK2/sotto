@@ -1055,6 +1055,34 @@ export async function listSessionAnswers(
   );
 }
 
+/** Deletes one call: its answers, timings and the session row. */
+export async function deleteCallSession(userId: string, id: string) {
+  const d = await db();
+  await d.run("DELETE FROM session_answers WHERE user_id = ? AND session_id = ?", [
+    userId,
+    id,
+  ]);
+  await d.run("DELETE FROM answer_metrics WHERE user_id = ? AND session_id = ?", [
+    userId,
+    id,
+  ]);
+  await d.run("DELETE FROM call_sessions WHERE user_id = ? AND id = ?", [
+    userId,
+    id,
+  ]);
+}
+
+/** Deletes the account and everything tied to it. */
+export async function deleteAccount(userId: string) {
+  const d = await db();
+  await d.run("DELETE FROM session_answers WHERE user_id = ?", [userId]);
+  await d.run("DELETE FROM answer_metrics WHERE user_id = ?", [userId]);
+  await d.run("DELETE FROM call_sessions WHERE user_id = ?", [userId]);
+  await d.run("DELETE FROM user_documents WHERE user_id = ?", [userId]);
+  await d.run("DELETE FROM auth_sessions WHERE user_id = ?", [userId]);
+  await d.run("DELETE FROM users WHERE id = ?", [userId]);
+}
+
 /* ---------------------------------------------------- credit packs */
 
 export async function grantExtraSeconds(userId: string, seconds: number) {

@@ -44,6 +44,7 @@ export default function DashboardShell({
   sessions: Session[];
 }) {
   const currency = useCurrency();
+  const [sessionList, setSessionList] = useState<Session[]>(sessions);
   const [tab, setTab] = useState<Tab>("sessions");
   const [filter, setFilter] = useState<"all" | "interview" | "regular">("all");
   const [search, setSearch] = useState("");
@@ -110,6 +111,40 @@ export default function DashboardShell({
     setDocBusy(false);
   }
 
+  async function removeSession(s: Session) {
+    if (
+      !window.confirm(
+        `Delete "${s.title}"? Its transcript, answers and notes will be removed.`,
+      )
+    ) {
+      return;
+    }
+    setSessionList((list) => list.filter((x) => x.id !== s.id));
+    try {
+      await fetch(`/api/session?id=${encodeURIComponent(s.id)}`, {
+        method: "DELETE",
+      });
+    } catch {}
+  }
+
+  async function deleteMyAccount() {
+    if (
+      !window.confirm(
+        "Delete your account and all of your sessions, transcripts, answers and documents? This cannot be undone.",
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await fetch("/api/account", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ confirm: "DELETE" }),
+      });
+      if (res.ok) window.location.href = "/";
+    } catch {}
+  }
+
   async function removeDoc(doc: Resume) {
     setResumes((rs) => rs.filter((r) => r.id !== doc.id));
     setDocuments((ds) => ds.filter((d) => d.id !== doc.id));
@@ -120,7 +155,7 @@ export default function DashboardShell({
     } catch {}
   }
 
-  const filtered = sessions.filter((s) => {
+  const filtered = sessionList.filter((s) => {
     if (search.trim()) {
       return s.title.toLowerCase().includes(search.trim().toLowerCase());
     }
@@ -256,6 +291,15 @@ export default function DashboardShell({
             Sign out
           </button>
         </form>
+
+        <button
+          className="btn btn-ghost"
+          style={{ width: "100%", fontSize: 12, minHeight: 34 }}
+          onClick={() => void deleteMyAccount()}
+          title="Delete the account and all data"
+        >
+          Delete account
+        </button>
       </aside>
 
       {/* ------------------------------------------------------------ main */}
@@ -302,7 +346,7 @@ export default function DashboardShell({
               <div>
                 <h2 style={{ margin: 0, fontSize: 22 }}>Call Sessions</h2>
                 <p className="small" style={{ margin: "2px 0 0" }}>
-                  {sessions.length} {sessions.length === 1 ? "session" : "sessions"} ·{" "}
+                  {sessionList.length} {sessionList.length === 1 ? "session" : "sessions"} ·{" "}
                   {budget.unlimited ? "unlimited minutes" : `${minutesLeft} min left`}
                 </p>
               </div>
@@ -334,7 +378,7 @@ export default function DashboardShell({
             {filtered.length === 0 ? (
               <div className="card" style={{ textAlign: "center", padding: 28 }}>
                 <p style={{ margin: "0 0 14px" }}>
-                  {sessions.length === 0
+                  {sessionList.length === 0
                     ? "No sessions yet. Create one and Sotto listens while you talk."
                     : "No sessions match that search."}
                 </p>
@@ -371,6 +415,13 @@ export default function DashboardShell({
                     >
                       {s.status === "ended" ? "View" : "Join"}
                     </Link>
+                    <button
+                      className="btn btn-ghost"
+                      style={{ minHeight: 38, fontSize: 13 }}
+                      onClick={() => void removeSession(s)}
+                    >
+                      Delete
+                    </button>
                   </li>
                 ))}
               </ul>

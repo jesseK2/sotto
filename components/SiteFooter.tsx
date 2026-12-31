@@ -31,6 +31,7 @@ export default function SiteFooter() {
           <Link href="/signup">Start free</Link>
           <Link href="/login">Sign in</Link>
           <Link href="/dashboard">Dashboard</Link>
+          <Link href="/privacy">Privacy policy</Link>
         </div>
       </footer>
       <div className="footer-bottom">
