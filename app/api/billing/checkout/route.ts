@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { userFromRequest } from "@/lib/auth";
-import { CREDIT_PACKS, PAID_PLANS } from "@/lib/plans";
+import { PAID_PLANS } from "@/lib/plans";
 import { getCurrency } from "@/lib/currency";
 import { polar } from "@/lib/polar";
 
@@ -9,7 +9,7 @@ import { polar } from "@/lib/polar";
  * Naira payments go through Paystack from a Nigerian business.
  * Dollar payments for buyers outside Nigeria go through Polar, a merchant of
  * record: Polar takes the card payment and pays out to the seller, so no
- * Stripe account is needed. Every plan and pack is a product in Polar; its id
+ * Stripe account is needed. Every plan is a product in Polar; its id
  * lives in .env (run `node scripts/polar-setup.mjs` to create them).
  */
 async function paystack(path: string, body: unknown) {
@@ -72,7 +72,6 @@ export async function POST(req: NextRequest) {
 
   const body = (await req.json().catch(() => ({}))) as {
     plan?: string;
-    pack?: string;
   };
 
   const origin = req.nextUrl.origin;
@@ -81,66 +80,6 @@ export async function POST(req: NextRequest) {
   const currency = await getCurrency();
   const paystackKey = process.env.PAYSTACK_SECRET_KEY;
   const polarToken = process.env.POLAR_ACCESS_TOKEN;
-
-  // Credit pack (one-off minutes top-up).
-  const pack = body.pack
-    ? CREDIT_PACKS.find((p) => p.id === body.pack)
-    : undefined;
-  if (body.pack && !pack) {
-    return NextResponse.json({ error: "Unknown pack." }, { status: 400 });
-  }
-
-  if (pack) {
-    if (currency === "NGN") {
-      if (!paystackKey) {
-        return NextResponse.json(
-          { error: "billing-not-configured", message: NO_PAYSTACK },
-          { status: 503 },
-        );
-      }
-      try {
-        const data = await paystack("/transaction/initialize", {
-          email: user.email,
-          amount: pack.priceNgn * 100,
-          callback_url: `${origin}/dashboard?toppedup=1`,
-          metadata: {
-            userId: user.id,
-            pack: pack.id,
-            minutes: pack.minutes,
-          },
-        });
-        return NextResponse.json({ url: data.authorization_url });
-      } catch (err: any) {
-        return NextResponse.json({ error: err.message }, { status: 502 });
-      }
-    }
-
-    const productId = envValue(pack.polarEnv);
-    if (!polarToken || !productId) {
-      return NextResponse.json(
-        {
-          error: "billing-not-configured",
-          message:
-            "Dollar payments need POLAR_ACCESS_TOKEN and " +
-            pack.polarEnv.join(" (or ") +
-            ". Run node scripts/polar-setup.mjs, add them in Sites → Secrets, then try again.",
-        },
-        { status: 503 },
-      );
-    }
-    const out = await polarCheckout({
-      productId,
-      userId: user.id,
-      successUrl: `${origin}/dashboard?toppedup=1`,
-      metadata: {
-        userId: user.id,
-        pack: pack.id,
-        minutes: String(pack.minutes),
-      },
-    });
-    if (out.error) return NextResponse.json({ error: out.error }, { status: 502 });
-    return NextResponse.json({ url: out.url });
-  }
 
   const target = PAID_PLANS.find((p) => p.id === body.plan);
   if (!target) {

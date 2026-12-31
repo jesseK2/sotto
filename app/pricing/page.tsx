@@ -15,7 +15,6 @@ import { getCurrency } from "@/lib/currency";
 import SiteNav from "@/components/SiteNav";
 import SiteFooter from "@/components/SiteFooter";
 import PricingSection from "@/components/PricingSection";
-import CreditPackButtons from "@/components/CreditPackButtons";
 import Faq from "@/components/Faq";
 import ScrollFx from "@/components/ScrollFx";
 import Marquee from "@/components/Marquee";
@@ -158,18 +157,6 @@ export default async function PricingPage() {
               </p>
             </div>
           </div>
-        </section>
-
-        <section className="section" id="topup">
-          <div className="section-title">
-            <span className="eyebrow">Top up</span>
-            <h2>Need a few more minutes?</h2>
-            <p>
-              Running low on the free plan? Buy a one-off minute pack — no
-              subscription. Packs only add time; they don&apos;t change your plan.
-            </p>
-          </div>
-          <CreditPackButtons />
         </section>
 
         <section className="section">

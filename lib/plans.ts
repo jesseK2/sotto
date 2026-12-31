@@ -223,26 +223,6 @@ export type PaidPlan = Plan & { id: Exclude<PlanId, "free"> };
 
 export const PAID_PLANS = [PLANS.daily, PLANS.weekly, PLANS.monthly] as PaidPlan[];
 
-/** Top-up minute packs for free-plan users who need a little more time. */
-export type CreditPack = {
-  id: string;
-  name: string;
-  minutes: number;
-  priceNgn: number;
-  /** Price in US dollars for buyers outside Nigeria. */
-  priceUsd: number;
-  /** Env vars holding the Stripe price id, first one wins. */
-  stripeEnv: string[];
-  /** Env vars holding the Polar product id for dollar payments, first one wins. */
-  polarEnv: string[];
-};
-
-export const CREDIT_PACKS: CreditPack[] = [
-  { id: "pack30", name: "30 minutes", minutes: 30, priceNgn: 800, priceUsd: 2, stripeEnv: ["STRIPE_PRICE_PACK_30"], polarEnv: ["POLAR_PRODUCT_PACK_30"] },
-  { id: "pack60", name: "60 minutes", minutes: 60, priceNgn: 1400, priceUsd: 4, stripeEnv: ["STRIPE_PRICE_PACK_60"], polarEnv: ["POLAR_PRODUCT_PACK_60"] },
-  { id: "pack120", name: "120 minutes", minutes: 120, priceNgn: 2500, priceUsd: 6, stripeEnv: ["STRIPE_PRICE_PACK_120"], polarEnv: ["POLAR_PRODUCT_PACK_120"] },
-];
-
 /** Length of one paid period in milliseconds, used to reset usage. */
 export function periodMs(plan: PlanId): number {
   return PLANS[plan].periodDays * 86400_000;
@@ -305,11 +285,6 @@ export function planPrice(plan: Plan, currency: Currency): number {
 /** The plan blurb with amounts that match the chosen currency. */
 export function planBlurb(plan: Plan, currency: Currency): string {
   return currency === "USD" ? plan.blurbUsd : plan.blurb;
-}
-
-/** What one minute pack costs in the chosen currency. */
-export function packPrice(pack: CreditPack, currency: Currency): number {
-  return currency === "USD" ? pack.priceUsd : pack.priceNgn;
 }
 
 /** What one plan costs per day of access, for the small print. */

@@ -94,6 +94,7 @@ async function main() {
   check("pricing shows 30 free minutes", pricing.text.includes("30 minutes in total") || pricing.text.includes("30"), "2 × 15 not rendered");
   check("pricing lists the per-plan call limits", pricing.text.includes("min by plan"));
   check("pricing has no Parakeet mention", !/Parakeet/i.test(pricing.text), "competitor name on /pricing");
+  check("pricing does not offer minute packs", !/minute pack|Buy minutes|top up/i.test(pricing.text), "top-up offer on /pricing");
 
   /* -------------------------------------------------------------- auth */
   console.log("\nAuth");

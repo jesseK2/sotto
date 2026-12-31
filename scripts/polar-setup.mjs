@@ -9,12 +9,10 @@
  *
  * Products (USD, cents):
  *   Subscriptions  Starter $6/day, Professional $14.50/week, Premium $30/month
- *   One-off packs  30 minutes $2, 60 minutes $4, 120 minutes $6
  *
  * An existing product with the same name is reused, so running twice does
  * not make duplicates. Product ids are written to:
- *   POLAR_PRODUCT_DAILY, POLAR_PRODUCT_WEEKLY, POLAR_PRODUCT_MONTHLY,
- *   POLAR_PRODUCT_PACK_30, POLAR_PRODUCT_PACK_60, POLAR_PRODUCT_PACK_120
+ *   POLAR_PRODUCT_DAILY, POLAR_PRODUCT_WEEKLY, POLAR_PRODUCT_MONTHLY
  */
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -22,9 +20,6 @@ const PRODUCTS = [
   { id: "daily", name: "Sotto Starter", key: "POLAR_PRODUCT_DAILY", amount: 600, interval: "day", label: "$6 per day" },
   { id: "weekly", name: "Sotto Professional", key: "POLAR_PRODUCT_WEEKLY", amount: 1450, interval: "week", label: "$14.50 per week" },
   { id: "monthly", name: "Sotto Premium", key: "POLAR_PRODUCT_MONTHLY", amount: 3000, interval: "month", label: "$30 per month" },
-  { id: "pack30", name: "Sotto 30 minute top-up", key: "POLAR_PRODUCT_PACK_30", amount: 200, interval: null, label: "$2 one-off, 30 minutes" },
-  { id: "pack60", name: "Sotto 60 minute top-up", key: "POLAR_PRODUCT_PACK_60", amount: 400, interval: null, label: "$4 one-off, 60 minutes" },
-  { id: "pack120", name: "Sotto 120 minute top-up", key: "POLAR_PRODUCT_PACK_120", amount: 600, interval: null, label: "$6 one-off, 120 minutes" },
 ];
 
 function readEnv() {
@@ -145,7 +140,7 @@ const site = sandbox ? "https://sandbox-api.polar.sh" : "https://api.polar.sh";
 console.log("\nNext:");
 console.log(`  1. Add these to Sites → Secrets for production and preview (${site}):`);
 console.log("     POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET, POLAR_PRODUCT_DAILY, POLAR_PRODUCT_WEEKLY,");
-console.log("     POLAR_PRODUCT_MONTHLY, POLAR_PRODUCT_PACK_30, POLAR_PRODUCT_PACK_60, POLAR_PRODUCT_PACK_120");
+console.log("     POLAR_PRODUCT_MONTHLY");
 console.log("  2. In Polar → Settings → Webhooks, add the webhook URL");
 console.log("     https://sotto-ymtx2f.freebuff.site/api/billing/polar");
 console.log("     and select: order.paid, subscription.created, subscription.active, subscription.updated,");

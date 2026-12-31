@@ -281,17 +281,7 @@ export default function DashboardShell({
               {budget.remainingSeconds > 0
                 ? `${minutesLeft} minutes left on the free plan.`
                 : "No minutes left."}
-              {budget.extraSeconds > 0
-                ? ` (${Math.round(budget.extraSeconds / 60)} bought)`
-                : ""}
             </span>
-            <Link
-              href="/pricing#topup"
-              className="btn"
-              style={{ fontSize: 13, minHeight: 38 }}
-            >
-              Buy minutes
-            </Link>
             <div className="spacer" />
             <Link
               href="/pricing"
