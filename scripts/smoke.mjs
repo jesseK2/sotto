@@ -122,7 +122,7 @@ async function main() {
   check("/api/me returns the plan", me.json?.user?.plan === "free", JSON.stringify(me.json?.user));
   check("free allowance is 2 calls", me.json?.budget?.callsLimit === 2, String(me.json?.budget?.callsLimit));
   check("free allowance is 30 minutes", me.json?.budget?.remainingSeconds === 2 * 15 * 60, String(me.json?.budget?.remainingSeconds));
-  check("a free call is capped at 15 minutes", me.json?.budget?.sessionLimitSeconds === 15 * 60, String(me.json?.budget?.sessionLimitSeconds));
+  check("a free call is capped at 11 minutes", me.json?.budget?.sessionLimitSeconds === 11 * 60, String(me.json?.budget?.sessionLimitSeconds));
   check("free plan has no mock interviews", me.json?.budget?.canMock === false, String(me.json?.budget?.canMock));
 
   const dash = await call(jar, "/dashboard");

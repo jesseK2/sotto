@@ -19,7 +19,7 @@ export type PlanId = "free" | "daily" | "weekly" | "monthly";
 
 /** Free plan: this many calls, each capped at this many minutes. */
 export const FREE_TRIALS = 2;
-export const FREE_SESSION_MINUTES = 15;
+export const FREE_SESSION_MINUTES = 11;
 
 /** Longest single call on a paid plan, in minutes. */
 export const PAID_SESSION_MINUTES = 40;
