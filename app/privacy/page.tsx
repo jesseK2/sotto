@@ -167,7 +167,20 @@ export default async function PrivacyPage() {
             trackers.
           </p>
 
-          <h3>7. Payments</h3>
+          <h3>7. Emails</h3>
+          <p>
+            We send a few service emails to your account address: a welcome
+            email when you sign up, a security alert when your account is
+            signed in to, and a security alert when your password is changed.
+            These emails are sent through <strong>Resend</strong>, which receives
+            your email address and the content of the message. A sign-in or
+            password-change alert includes the time (UTC), a short browser and
+            device name taken from the request, the IP address, and, when the
+            network provides it, the approximate city and country. We do not
+            send marketing or advertising email.
+          </p>
+
+          <h3>8. Payments</h3>
           <p>
             The free plan needs no card. Paid plans are billed by region:
           </p>
@@ -217,6 +230,11 @@ export default async function PrivacyPage() {
             <li>
               <strong>Polar</strong> — US-dollar payments, as merchant of
               record. (United States)
+            </li>
+            <li>
+              <strong>Resend</strong> — delivers account and security emails.
+              Receives your email address and the message content. (United
+              States)
             </li>
             <li>
               <strong>Freebuff Sites / Cloudflare</strong> — runs the app and

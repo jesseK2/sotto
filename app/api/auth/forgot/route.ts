@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getUserByEmail, setUserPassword } from "@/lib/db";
 import { hashPassword } from "@/lib/auth";
+import { requestDetails, sendPasswordChangedEmail } from "@/lib/email";
 
 export async function POST(req: Request) {
   const { email, password } = (await req.json().catch(() => ({}))) as {
@@ -21,6 +22,8 @@ export async function POST(req: Request) {
   const user = await getUserByEmail(email);
   if (user) {
     await setUserPassword(user.id, await hashPassword(password));
+    // Best-effort security alert to the account owner.
+    await sendPasswordChangedEmail(user.email, requestDetails(req));
   }
 
   // Don't reveal whether the email exists.

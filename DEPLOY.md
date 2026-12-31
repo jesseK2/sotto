@@ -58,6 +58,9 @@ Set per environment (Sites → Secrets, or `sites_set_secret`):
 | `GOOGLE_MODEL` | `gemini-3.5-flash-lite` (fastest that answers reliably) |
 | `DEEPGRAM_TOKEN_API_KEY` | Optional, Member-role key, see below |
 | `PAYSTACK_*` | Only if you take payments. `PAYSTACK_SECRET_KEY` plus the plan codes `PAYSTACK_PLAN_DAILY` (₦2,500/day), `PAYSTACK_PLAN_WEEKLY` (₦7,000/week), `PAYSTACK_PLAN_MONTHLY` (₦15,000/month). `node scripts/paystack-setup.mjs` creates the plans and writes the codes. Webhook: `https://sotto-ymtx2f.freebuff.site/api/billing/paystack`. |
+| `RESEND_API_KEY` | Welcome email on signup and sign-in / password-change alerts. Resend.com -> API Keys after verifying a sending domain. Without it, no email is sent and auth still works. |
+| `EMAIL_FROM` | Sender shown in those emails, e.g. `Sotto <hello@yourdomain.com>`. Must be on the domain verified in Resend. Defaults to Resend's test sender, which only delivers to the Resend account owner. |
+| `APP_URL` | Public site URL used in email links. Defaults to the production site. |
 | `POLAR_*` | Dollar payments for buyers outside Nigeria, through Polar (merchant of record): Starter $6/day, Professional $14.50/week, Premium $30/month. Needs `POLAR_ACCESS_TOKEN` (Polar → Settings → Access Tokens, products read/write) and `POLAR_WEBHOOK_SECRET` (Polar → Settings → Webhooks). Run `node scripts/polar-setup.mjs` to create the products and fill `POLAR_PRODUCT_DAILY`, `POLAR_PRODUCT_WEEKLY`, `POLAR_PRODUCT_MONTHLY`. Webhook: `https://sotto-ymtx2f.freebuff.site/api/billing/polar` with `order.paid`, `subscription.created`, `subscription.active`, `subscription.updated`, `subscription.canceled`, `subscription.revoked`, `subscription.uncanceled`, `subscription.cycled`, `subscription.past_due`. Add `POLAR_API_BASE=https://sandbox-api.polar.sh/v1` to use Polar sandbox. |
 
 ## Money in two currencies
